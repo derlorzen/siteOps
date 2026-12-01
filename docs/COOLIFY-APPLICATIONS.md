@@ -96,6 +96,9 @@ jeden Schritt in `coolify_deployments`. Der Worker läuft alle 15 Sekunden. MySQ
 Advisory-Locks verhindern parallele Anlage; Abfragen verwenden dieselbe Verbindung,
 damit kleine Pools unter Konkurrenz nicht durch reservierte Lock-Verbindungen blockieren.
 Eine eindeutige Domain und ein unveränderlicher Konfigurationsauftrag verhindern Duplikate.
+Ausnahme: Ein nie freigegebener Plan, für den noch nichts angelegt wurde, wird durch einen
+geänderten Plan für dieselbe Domain ersetzt. Der neue Plan bekommt eine neue ID, eine
+Freigabe des alten gilt dafür nicht.
 
 Vor jedem Wiederholungsversuch werden Ressourcen über `SiteOps/deployment/<id>`
 identifiziert. Fremde Anwendungen werden weder übernommen noch überschrieben.

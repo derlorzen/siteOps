@@ -88,6 +88,11 @@ function fixture(options = {}) {
           });
         return [{ affectedRows: r ? 1 : 0 }];
       }
+      if (sql.startsWith('DELETE FROM coolify_deployments WHERE id=')) {
+        const before = state.records.length;
+        state.records = state.records.filter(r => r.id !== params[0]);
+        return [{ affectedRows: before - state.records.length }];
+      }
       if (sql.startsWith('SELECT * FROM coolify_deployments WHERE domain='))
         return [state.records.filter(r => r.domain === params[0])];
       if (sql.startsWith('SELECT * FROM coolify_deployments WHERE id='))
@@ -250,6 +255,48 @@ test('plan is persistent, expiring, encrypted and performs no provisioning write
   await assert.rejects(controller.execute({ id: first.id, approve: true }), /Risiken/);
   state.time = new Date('2026-10-22T14:00:00Z');
   await assert.rejects(controller.execute(approval(first.id)), /abgelaufen/);
+});
+
+test('a changed plan replaces a never executed one under a new ID', async () => {
+  const { controller, state } = fixture();
+  const first = await controller.plan(base),
+    second = await controller.plan({ ...base, containerPort: 3001 });
+  assert.notEqual(second.id, first.id);
+  assert.equal(second.plan.containerPort, 3001);
+  assert.deepEqual(
+    state.records.map(r => r.id),
+    [second.id]
+  );
+  // An approval given for the replaced plan must not execute the new one.
+  await assert.rejects(controller.execute(approval(first.id)), /nicht gefunden/);
+  assert.equal(state.records[0].state, 'planned');
+});
+
+test('an invalid replacement keeps the existing plan', async () => {
+  const { controller, state } = fixture();
+  const first = await controller.plan(base);
+  state.sites.push({ id: siteId, domain: base.domain });
+  await assert.rejects(controller.plan({ ...base, containerPort: 3001 }), /bereits zu einer SiteOps-Website/);
+  assert.deepEqual(
+    state.records.map(r => r.id),
+    [first.id]
+  );
+});
+
+test('an approved or provisioned plan stays immutable', async () => {
+  const approved = fixture();
+  const first = await approved.controller.plan(base);
+  await approved.controller.execute(approval(first.id));
+  await assert.rejects(approved.controller.plan({ ...base, containerPort: 3001 }), /unveränderlicher Auftrag/);
+  assert.equal(approved.state.records[0].id, first.id);
+
+  for (const field of ['approved_at', 'resource_uuid', 'project_uuid', 'site_id']) {
+    const { controller, state } = fixture();
+    const plan = await controller.plan(base);
+    state.records[0][field] = field === 'approved_at' ? state.time : 'already-there';
+    await assert.rejects(controller.plan({ ...base, containerPort: 3001 }), /unveränderlicher Auftrag/, field);
+    assert.equal(state.records[0].id, plan.id);
+  }
 });
 
 test('verified installation creates one app, reuses projects, configures auth, volumes, envs and links website', async () => {
