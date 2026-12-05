@@ -89,3 +89,79 @@ test('ALL-INKL corrects a legacy KAS path only for a verified SiteOps installati
   assert.equal(second.created, false);
   assert.equal(updates, 1);
 });
+
+test('ALL-INKL moves an existing subdomain onto an empty CMS directory only on explicit request', async () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const root = '/siteops-websites/garten-lorzen-de';
+  const actual = '/lorzen.de/siteops-websites/garten-lorzen-de/public';
+  const legacy = '/garten.lorzen.de/';
+  let mapping = legacy;
+  let updates = 0;
+  const service = createAllInklService({
+    db: {
+      async query(sql, args) {
+        if (sql.includes('FROM hosting_accounts'))
+          return [
+            [{ id: accountId, login: 'w0137d60', encrypted_credentials: 'encrypted', server_profile_id: accountId }]
+          ];
+        if (sql.includes('FROM sites') && args[0] === 'lorzen.de') return [[{ id: 'parent' }]];
+        if (sql.includes('FROM sites')) return [[]];
+        throw new Error('Unexpected SQL: ' + sql);
+      }
+    },
+    encrypt: value => value,
+    decrypt: () => ({ password: 'test-password' }),
+    profiles: {
+      resolve: async () => ({
+        protocol: 'ftp',
+        host: 'example.kasserver.com',
+        port: 21,
+        username: 'ftp-user',
+        password: 'not-a-real-password'
+      })
+    },
+    connectSite: async () => ({
+      async list(folder) {
+        if (folder === root) return [{ name: 'public' }];
+        if (folder === root + '/public') return [];
+        throw new Error('Unexpected folder: ' + folder);
+      },
+      async ensureDirectory() {},
+      async close() {}
+    }),
+    kasDelayMs: 0,
+    request: async (_url, options) => {
+      const payload = JSON.parse(options.body.match(/<Params[^>]*>(.*?)<\/Params>/s)[1].replaceAll('&quot;', '"'));
+      const params = payload.KasRequestParams || {};
+      switch (payload.kas_action) {
+        case 'get_domains':
+          return {
+            ok: true,
+            text: async () => envelope(row({ domain_name: 'lorzen.de', domain_path: '/lorzen.de/' }))
+          };
+        case 'get_subdomains':
+          return {
+            ok: true,
+            text: async () => envelope(row({ subdomain_name: 'garten.lorzen.de', subdomain_path: mapping }))
+          };
+        case 'update_subdomain':
+          assert.equal(params.subdomain_path, actual + '/');
+          mapping = params.subdomain_path;
+          updates += 1;
+          return { ok: true, text: async () => envelope('') };
+        default:
+          throw new Error('Unexpected KAS action: ' + payload.kas_action);
+      }
+    }
+  });
+  const args = { accountId, baseUrl: 'https://garten.lorzen.de', remoteRoot: root };
+  await assert.rejects(service.provision(args), /anderem Webverzeichnis/);
+  assert.equal(updates, 0);
+  const moved = await service.provision({ ...args, replaceSubdomainPath: true });
+  assert.equal(moved.replaced, true);
+  assert.equal(moved.previousPath, legacy);
+  assert.equal(updates, 1);
+  const again = await service.provision(args);
+  assert.equal(again.created, false);
+  assert.equal(updates, 1);
+});

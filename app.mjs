@@ -5900,6 +5900,12 @@ function mcpServer(principal) {
             password: z.string()
           })
         ]),
+        replaceSubdomainPath: z
+          .literal(true)
+          .optional()
+          .describe(
+            'Only on explicit user request: move an already existing subdomain onto the new, empty CMS directory. The old directory stays untouched; its path is returned for rollback.'
+          ),
         runAt: z.iso.datetime({ offset: true }).optional()
       })
     },
