@@ -12,12 +12,15 @@ final class Stream {
         }
     }
     /** Stream binary downloads in bounded chunks instead of buffering the entire file. */
-    public static function file(string $path):void {
+    public static function file(string $path,int $offset=0,?int $length=null):void {
         if(($_SERVER['REQUEST_METHOD'] ?? 'GET')==='HEAD'){return;}
         $handle=fopen($path,'rb');if(!$handle){throw new HttpError(500,'Datei konnte nicht geöffnet werden.');}
         try {
-            while(!feof($handle)){
-                $chunk=fread($handle,8192);if($chunk===false){throw new HttpError(500,'Datei konnte nicht gelesen werden.');}
+            if($offset>0 && fseek($handle,$offset)!==0){throw new HttpError(500,'Datei konnte nicht gelesen werden.');}
+            $remaining=$length ?? PHP_INT_MAX;
+            while(!feof($handle) && $remaining>0){
+                $chunk=fread($handle,(int)min(8192,$remaining));if($chunk===false){throw new HttpError(500,'Datei konnte nicht gelesen werden.');}
+                $remaining-=strlen($chunk);
                 echo $chunk;if(ob_get_level()>0){ob_flush();}flush();
                 // The Windows development server can exhaust its socket send buffer during bursts.
                 if(PHP_SAPI==='cli-server' && PHP_OS_FAMILY==='Windows'){usleep(1000);}

@@ -1,9 +1,9 @@
 {
-  "version": "3.7.0",
+  "version": "3.8.0",
   "schemaVersion": 1,
   "compatibleSchemas": [
     1
   ],
   "minPhp": "8.3",
-  "notes": "Optionale, cookielose Umami-Statistik pro Installation: lädt erst nach Einwilligung in „Statistik“, erweitert die CSP nur für die eingetragene Umami-Instanz."
+  "notes": "Videos in der Mediathek (MP4, WebM, MOV) mit Streaming per Byte-Range, Video-Feld mit Auswahl und Upload-Fortschritt sowie optional freigegebene Einbettungs-Origins für Klick-zum-Laden-Player."
 }

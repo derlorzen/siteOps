@@ -10,7 +10,7 @@ final class Admin {
     private function layout(string $title,string $body,?array $actor=null):void {
         $e=Html::escape(...);
         $path=parse_url($_SERVER['REQUEST_URI'] ?? '/admin/',PHP_URL_PATH);
-        echo '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/assets/sitecms-favicon.svg" type="image/svg+xml"><title>'.$e($title).' · LorzCMS</title><link rel="stylesheet" href="/assets/cms-tailwind.css?v=3.3.0"><link rel="stylesheet" href="/assets/cms.css"><link rel="stylesheet" href="/assets/cms-admin.css"><link rel="stylesheet" href="/assets/builder.css"><link rel="stylesheet" href="/assets/cms-modern.css"></head><body class="admin '.($actor?'signed-in':'signed-out').'"><a class="skip" href="#workspace">Zum Inhalt</a>';
+        echo '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/assets/sitecms-favicon.svg" type="image/svg+xml"><title>'.$e($title).' · LorzCMS</title><link rel="stylesheet" href="/assets/cms-tailwind.css?v=3.3.0"><link rel="stylesheet" href="/assets/cms.css"><link rel="stylesheet" href="/assets/cms-admin.css?v=3.8.0"><link rel="stylesheet" href="/assets/builder.css"><link rel="stylesheet" href="/assets/cms-modern.css"></head><body class="admin '.($actor?'signed-in':'signed-out').'"><a class="skip" href="#workspace">Zum Inhalt</a>';
         if($actor){echo '<aside class="admin-sidebar"><a class="admin-brand" href="/admin/">LorzCMS <small>'.$e($this->site->value('settings')['name']).'</small></a><nav aria-label="Verwaltung">';
             foreach([''=>'Übersicht','contents'=>'Inhalte','templates'=>'Vorlagen','categories'=>'Kategorien','media'=>'Medien','menus'=>'Menüs','layout'=>'Layout','seo'=>'SEO','privacy'=>'Datenschutz & Cookies','customizations'=>'Individualisierungen','settings'=>'Einstellungen','users'=>'Benutzer'] as $key=>$label){
                 $permission=match($key){'categories'=>'categories','menus'=>'menus','templates','layout','seo','privacy','customizations','settings'=>'settings','users'=>'users',default=>'read'};
@@ -18,7 +18,7 @@ final class Admin {
                 echo '<a href="'.$url.'"'.($active?' aria-current="page"':'').'>'.$e($label).'</a>';
             }if(isset($this->project['types']['person'])){echo '<a href="/admin/contents/?type=person">Mein Team</a>';}echo '</nav><div class="sidebar-bottom"><a href="/" target="_blank" rel="noopener">Website ansehen ↗</a><small>'.$e($actor['name'] ?? 'Redaktion').' · '.$e($this->access->roles[$actor['role']]['label']).'</small><form method="post" action="/admin/logout/">'.$this->csrf().'<button class="link">Abmelden</button></form></div></aside>';}
         else{echo '<header class="topbar"><a href="/">LorzCMS <small>'.$e($this->name).'</small></a></header>';}
-        echo '<main id="workspace" class="workspace"><div class="workspace-heading"><div><p class="eyebrow">'.$e($this->name).' / Verwaltung</p><h1>'.$e($title).'</h1></div>'.($actor?'<span class="environment">'.($this->configuration['environment']==='production'?'Produktion':'Vorschau').'</span>':'').'</div>'.$body.'</main><script src="/assets/cms.js" defer></script><script src="/assets/template-builder.js" defer></script><script src="/assets/media-picker.js" defer></script></body></html>';
+        echo '<main id="workspace" class="workspace"><div class="workspace-heading"><div><p class="eyebrow">'.$e($this->name).' / Verwaltung</p><h1>'.$e($title).'</h1></div>'.($actor?'<span class="environment">'.($this->configuration['environment']==='production'?'Produktion':'Vorschau').'</span>':'').'</div>'.$body.'</main><script src="/assets/cms.js" defer></script><script src="/assets/template-builder.js" defer></script><script src="/assets/media-picker.js?v=3.8.0" defer></script></body></html>';
     }
     public function handle(string $path,string $method):void {
         header('Cache-Control: no-store'); $this->access->session(); $actor=$this->access->current();
@@ -36,14 +36,16 @@ final class Admin {
         if($path==='/admin/media-picker/') {
             $this->access->require($actor,'media');header('Content-Type: application/json; charset=utf-8');
             if($method==='POST') {
-                $file=$_FILES['file'] ?? [];$temp=$file['tmp_name'] ?? '';
-                if(!is_uploaded_file($temp) || !in_array((new \finfo(FILEINFO_MIME_TYPE))->file($temp),['image/jpeg','image/png','image/webp'],true)){throw new HttpError(422,'Bitte JPG, PNG oder WebP auswählen.');}
-                echo json_encode($this->media->upload($file,$actor),JSON_THROW_ON_ERROR);return;
+                $video=($_POST['kind'] ?? '')==='video';
+                try{echo json_encode($this->media->upload($_FILES['file'] ?? [],$actor,$video?Media::VIDEO_TYPES:Media::IMAGE_TYPES),JSON_THROW_ON_ERROR);}
+                catch(HttpError $error){http_response_code($error->status);echo json_encode(['error'=>$error->getMessage()],JSON_THROW_ON_ERROR);}
+                return;
             }
-            $images=$this->store->query("SELECT id,name,mime FROM media WHERE mime LIKE 'image/%' ORDER BY name")->fetchAll();
+            $prefix=($_GET['kind'] ?? '')==='video'?'video/':'image/';
+            $images=$this->store->query("SELECT id,name,mime FROM media WHERE mime LIKE ? ORDER BY name",[$prefix.'%'])->fetchAll();
             foreach($images as &$image){$image['url']='/media/'.$image['id'];}unset($image);
-            if($catalog=$this->project['media_catalog'] ?? null){foreach($catalog($this->configuration) as $image){if(str_starts_with($image['mime'],'image/')){$images[]=$image;}}}
-            echo json_encode(['images'=>$images],JSON_THROW_ON_ERROR);return;
+            if($catalog=$this->project['media_catalog'] ?? null){foreach($catalog($this->configuration) as $image){if(str_starts_with($image['mime'],$prefix)){$images[]=$image;}}}
+            echo json_encode(['images'=>$images,'video_limit'=>Media::videoLimit()],JSON_THROW_ON_ERROR);return;
         }
         if($path==='/admin/page-preview/' && $method==='GET'){
             $this->access->require($actor,'settings');$preset=(string)($_GET['layout'] ?? 'studio');
@@ -68,12 +70,12 @@ final class Admin {
         if($path==='/admin/media/') {
             $this->access->require($actor,'media');
             if($method==='POST') { $this->media->upload($_FILES['file'] ?? [],$actor); $this->redirect('/admin/media/'); }
-            $body='<section class="panel"><h2>Datei hochladen</h2><form method="post" enctype="multipart/form-data">'.$this->csrf().'<label>Bild oder PDF (max. 10 MB)<input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" required></label><button>Hochladen</button></form></section>';
+            $body='<section class="panel"><h2>Datei hochladen</h2><form method="post" enctype="multipart/form-data">'.$this->csrf().'<label>Bild, PDF oder Video<input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/webm,video/quicktime" required><small>Bilder und PDFs bis 10 MB, Videos (MP4, WebM, MOV) bis '.Media::megabytes(Media::videoLimit()).'.</small></label><button>Hochladen</button></form></section>';
             $items=$this->store->query('SELECT * FROM media ORDER BY name')->fetchAll();foreach($items as &$item){$item['url']='/media/'.$item['id'];}unset($item);
             $catalog=$this->project['media_catalog'] ?? null;if($catalog){$items=array_merge($items,$catalog($this->configuration));}
             $search=trim((string)($_GET['q'] ?? ''));$body.='<form class="filters" method="get"><label>Dateien suchen<input name="q" value="'.Html::escape($search).'" placeholder="Dateiname"></label><button class="secondary">Suchen</button></form><div class="media-grid">';
             $items=array_values(array_filter($items,static fn($item)=>$search==='' || mb_stripos($item['name'],$search)!==false));[$items,$pager]=$this->paginate($items,24);
-            foreach($items as $item) {if($search!=='' && mb_stripos($item['name'],$search)===false){continue;}$url=Html::escape($item['url']);$body.='<article class="media-card">'.(str_starts_with($item['mime'],'image/')?'<img src="'.$url.'" alt="'.Html::escape($item['name']).'" loading="lazy">':'<span class="badge">PDF</span>').'<h2><a href="'.$url.'" target="_blank" rel="noopener">'.Html::escape($item['name']).'</a></h2><small>'.number_format($item['bytes']/1024,0,',','.').' KB'.(!empty($item['imported'])?' · Übernommen':'').'</small><code>'.$url.'</code><button type="button" class="secondary" data-copy-url="'.$url.'">Datei-URL kopieren</button></article>'; }
+            foreach($items as $item) {if($search!=='' && mb_stripos($item['name'],$search)===false){continue;}$url=Html::escape($item['url']);$body.='<article class="media-card">'.(str_starts_with($item['mime'],'image/')?'<img src="'.$url.'" alt="'.Html::escape($item['name']).'" loading="lazy">':(str_starts_with($item['mime'],'video/')?'<video src="'.$url.'#t=0.1" preload="metadata" muted playsinline controls></video>':'<span class="badge">PDF</span>')).'<h2><a href="'.$url.'" target="_blank" rel="noopener">'.Html::escape($item['name']).'</a></h2><small>'.number_format($item['bytes']/1024,0,',','.').' KB'.(!empty($item['imported'])?' · Übernommen':'').'</small><code>'.$url.'</code><button type="button" class="secondary" data-copy-url="'.$url.'">Datei-URL kopieren</button></article>'; }
             $this->layout('Medien',$body.'</div>'.$pager,$actor);return;
         }
         if($path==='/admin/new/') {$this->editor($actor,$method,null);return;}

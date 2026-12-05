@@ -73,7 +73,10 @@ final class Consent {
     public static function csp(?Site $site): string {
         $umami = $site ? self::umami($site) : null;
         $origin = $umami ? ' '.$umami['host'] : '';
-        return "default-src 'self'; img-src 'self' https:; style-src 'self'; script-src 'self'".$origin."; connect-src 'self'".$origin."; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; object-src 'none'";
+        // Projects may allow embeds from fixed HTTPS origins, e.g. a click-to-load video player.
+        $frames = array_values(array_filter((array)($site?->project['frame_sources'] ?? []), static fn($source) => is_string($source) && preg_match('~^https://[a-z0-9.-]+\.[a-z]{2,}$~D', $source) === 1));
+        $frame = $frames ? '; frame-src '.implode(' ', $frames) : '';
+        return "default-src 'self'; img-src 'self' https:; style-src 'self'; script-src 'self'".$origin."; connect-src 'self'".$origin."; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; object-src 'none'".$frame;
     }
 
     public static function validateUmami(array $value): array {

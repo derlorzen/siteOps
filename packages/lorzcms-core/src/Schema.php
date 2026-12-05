@@ -27,6 +27,7 @@ final class Schema {
             if (($field['kind'] ?? 'text') === 'html') { $value = Html::sanitize($value); }
             if (($field['kind'] ?? '') === 'url' && $value !== '' && !Html::url($value)) { throw new HttpError(422, 'Ungültige URL: ' . $key); }
             if (($field['kind'] ?? '') === 'image' && $value !== '' && !Html::url($value,true)) { throw new HttpError(422, 'Ungültige Bild-URL: ' . $key); }
+            if (($field['kind'] ?? '') === 'video' && $value !== '' && !preg_match('~^/media/[a-f0-9]{32}$~D',$value) && !Html::url($value,true)) { throw new HttpError(422, 'Ungültige Video-URL: ' . $key); }
             if (($field['kind'] ?? '') === 'time' && $value!=='' && !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$value)) {throw new HttpError(422,'Ungültige Uhrzeit: '.$key);}
             if (($field['kind'] ?? '') === 'select' && $value!=='' && !in_array($value,$field['options'],true)) {throw new HttpError(422,'Ungültige Auswahl: '.$key);}
             if (($field['kind'] ?? '') === 'email' && $value!=='' && !filter_var($value,FILTER_VALIDATE_EMAIL)) {throw new HttpError(422,'Ungültige E-Mail: '.$key);}

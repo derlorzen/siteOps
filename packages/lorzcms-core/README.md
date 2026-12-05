@@ -23,3 +23,13 @@ Unter **Verwaltung → Datenschutz & Cookies** lassen sich veröffentlichte Impr
 Optionale, lokal bereitgestellte Skripte werden nur aus bewusst markierten Platzhaltern geladen, zum Beispiel `<script type="text/plain" data-lorzcms-consent="statistics" data-src="/assets/statistics.js"></script>`. Die Kategorie muss im CMS aktiviert sein. Solche Skripte und optionale Ressourcen dürfen nicht zusätzlich unmittelbar im Seitentemplate geladen werden. Die Auswahl gilt für die jeweilige Origin und Version der Einstellungen. Beim Widerruf lädt die Seite ohne die widerrufenen Skripte neu. Falls ein Dienst Browserdaten setzt, muss seine Integration die dafür erforderliche Bereinigung separat vorsehen.
 
 Ab 3.7.0 kann unter **Datenschutz & Cookies** eine selbst betriebene Umami-Instanz (Adresse und Website-ID) eingetragen werden. Sie lädt nur nach Einwilligung in „Statistik“; die CSP wird nur für diese Origin erweitert.
+
+## Videos in der Mediathek (ab 3.8.0)
+
+Die Mediathek nimmt zusätzlich Videos als MP4, WebM oder MOV an. Die Obergrenze ist 200 MB bzw. das kleinere PHP-Limit des Hosters (`upload_max_filesize`, `post_max_size`); die Verwaltung zeigt den wirksamen Wert an. `/media/…` liefert Dateien mit `Accept-Ranges` und beantwortet Byte-Range-Anfragen (206/416), damit Videos auf iPhone und iPad abspielen und springen können.
+
+Neue Feldart `video` (auch in `rows`-Spalten): Auswahl- und Upload-Dialog wie bei Bildern, mit Fortschrittsanzeige. Erlaubt sind `/media/…`-Adressen und HTTPS-URLs.
+
+JPG-Fotos werden beim Hochladen nach der EXIF-Ausrichtung gedreht und ohne Metadaten (z. B. GPS) neu gespeichert; Fotos mit mehr als 2400 px Kantenlänge werden verkleinert. Ohne GD oder bei zu wenig Arbeitsspeicher bleibt die Originaldatei unverändert.
+
+Projekte können mit `'frame_sources' => ['https://www.youtube-nocookie.com']` feste HTTPS-Origins für `frame-src` freigeben, etwa für einen Klick-zum-Laden-Player. Ohne Angabe bleiben Einbettungen gesperrt.
