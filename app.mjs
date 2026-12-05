@@ -5900,8 +5900,9 @@ function mcpServer(principal) {
             password: z.string()
           })
         ]),
+        // Clients with a cached schema may send the flag as text.
         replaceSubdomainPath: z
-          .literal(true)
+          .preprocess(value => (value === 'true' ? true : value), z.literal(true))
           .optional()
           .describe(
             'Only on explicit user request: move an already existing subdomain onto the new, empty CMS directory. The old directory stays untouched; its path is returned for rollback.'
