@@ -268,6 +268,42 @@ test(
     const untracked = await fetch(base + '/');
     assert.doesNotMatch(untracked.headers.get('content-security-policy'), /stats\.example\.de/);
     assert.doesNotMatch(await untracked.text(), /data-lorzcms-umami/);
+    {
+      const jpeg = Buffer.from(
+        '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDmKKKK4DwD/9k=',
+        'base64'
+      );
+      const inbox = join(root, '.lorzcms/inbox');
+      await mkdir(inbox, { recursive: true });
+      const good = crypto.randomBytes(16).toString('hex');
+      const bad = crypto.randomBytes(16).toString('hex');
+      await writeFile(join(inbox, good), jpeg);
+      await writeFile(join(inbox, bad), '<?php echo 1;');
+      assert.equal((await call({ action: 'media-import', files: [{ inbox: bad, name: 'x.php' }] })).status, 422);
+      assert.equal(
+        (await call({ action: 'media-import', files: [{ inbox: '../config', name: 'x.jpg' }] })).status,
+        422,
+        'inbox names are plain random identifiers'
+      );
+      const imported = await call({ action: 'media-import', files: [{ inbox: good, name: '../Hecke vorher.jpg' }] });
+      assert.equal(imported.status, 200, JSON.stringify(imported.data));
+      const [media] = imported.data.media;
+      assert.equal(media.name, 'Hecke vorher.jpg');
+      assert.match(media.url, /^\/media\/[a-f0-9]{32}$/);
+      const served = await fetch(base + media.url);
+      assert.equal(served.status, 200);
+      assert.match(served.headers.get('content-type'), /image\/jpeg/);
+      await assert.rejects(readFile(join(inbox, good)), 'imported files leave the inbox');
+      assert.equal((await call({ action: 'content-fields', path: '/nicht-da/', fields: { body: 'x' } })).status, 404);
+      const changed = await call({
+        action: 'content-fields',
+        path: '/',
+        fields: { body: '<p>Vom Agenten gepflegt</p>' }
+      });
+      assert.equal(changed.status, 200, JSON.stringify(changed.data));
+      assert.match(changed.data.backupId, /^content-/);
+      assert.match(await (await fetch(base + '/')).text(), /Vom Agenten gepflegt/);
+    }
     assert.equal((await fetch(base + '/.lorzcms/backups/test/database.sqlite')).status, 404);
     const config = await readFile(join(root, 'config/local.php'));
     const parts = initial.version.split('.');

@@ -114,7 +114,7 @@ try {
     if (strlen($raw) > 65536) { cmsAgentFail(413, 'Anfrage zu groß.'); }
     $body = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
     $action = $body['action'] ?? '';
-    if (in_array($action, ['theme-apply','admin-password-reset','analytics-apply'], true)) {
+    if (in_array($action, ['theme-apply','admin-password-reset','analytics-apply','media-import','content-fields'], true)) {
         if (!$state || !is_file($root.'/config/local.php')) { cmsAgentFail(409,'CMS noch nicht eingerichtet.'); }
         if (is_file($root.'/.lorzcms/maintenance')) { cmsAgentFail(409,'Wartungsmodus aktiv.'); }
         $lock = fopen($root.'/.lorzcms/deploy.lock','c');
@@ -137,6 +137,47 @@ try {
                 $store->query('DELETE FROM tokens WHERE user_id=?',[$actor['id']]);
             });
             echo json_encode(['ok'=>true,'instanceId'=>$agent['instance_id'],'email'=>$actor['email'],'passwordUpdated'=>true],JSON_THROW_ON_ERROR);
+            return;
+        }
+        if ($action === 'media-import') {
+            // SiteOps places verified image files in .lorzcms/inbox via FTP; the agent moves them into the media library.
+            $files = $body['files'] ?? null;
+            if (!is_array($files) || $files === [] || count($files) > 30 || !array_is_list($files)) { cmsAgentFail(422,'Zwischen 1 und 30 Dateien erforderlich.'); }
+            $inbox = $root.'/.lorzcms/inbox';
+            $directory = $configuration['storage'].'/media';
+            if (!is_dir($directory)) { mkdir($directory,0700,true); }
+            $types = ['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
+            $imported = [];
+            foreach ($files as $file) {
+                if (!is_array($file) || !is_string($file['inbox'] ?? null) || !preg_match('/^[a-f0-9]{32}$/D',$file['inbox']) || !is_string($file['name'] ?? null)) { cmsAgentFail(422,'Ungültige Importdatei.'); }
+                $source = $inbox.'/'.$file['inbox'];
+                if (!is_file($source)) { cmsAgentFail(404,'Importdatei nicht gefunden.'); }
+                $mime = (new finfo(FILEINFO_MIME_TYPE))->file($source);
+                $extension = $types[$mime] ?? null;
+                if ($extension === null || filesize($source) > 10485760 || !@getimagesize($source)) { @unlink($source); cmsAgentFail(422,'Erlaubt sind JPG-, PNG- und WebP-Bilder bis 10 MB.'); }
+                if (method_exists(\SiteCms\Media::class,'optimize')) { \SiteCms\Media::optimize($source,$mime); }
+                $mediaId = \SiteCms\Store::id();
+                $filename = $mediaId.'.'.$extension;
+                if (!rename($source,$directory.'/'.$filename)) { cmsAgentFail(500,'Bild konnte nicht gespeichert werden.'); }
+                $name = mb_substr(basename(str_replace('\\','/',trim($file['name']))) ?: $filename,0,190);
+                try { $store->query('INSERT INTO media (id,name,mime,filename,bytes,actor) VALUES (?,?,?,?,?,?)',[$mediaId,$name,$mime,$filename,filesize($directory.'/'.$filename),$actor['id']]); }
+                catch (\Throwable $error) { @unlink($directory.'/'.$filename); throw $error; }
+                $imported[] = ['id'=>$mediaId,'url'=>'/media/'.$mediaId,'name'=>$name,'mime'=>$mime];
+            }
+            echo json_encode(['ok'=>true,'instanceId'=>$agent['instance_id'],'media'=>$imported],JSON_THROW_ON_ERROR);
+            return;
+        }
+        if ($action === 'content-fields') {
+            $path = $body['path'] ?? null;
+            $fields = $body['fields'] ?? null;
+            if (!is_string($path) || !is_array($fields) || $fields === [] || array_is_list($fields)) { cmsAgentFail(422,'Seitenpfad und Felder erforderlich.'); }
+            $item = $content->at($path);
+            if (!$item) { cmsAgentFail(404,'Veröffentlichte Seite nicht gefunden.'); }
+            $backupId = 'content-'.gmdate('YmdHis').'-'.bin2hex(random_bytes(5));
+            cmsAgentBackup($root,$backupId,$store->db);
+            try { $saved = $content->save($item['id'],(int)$item['version'],['fields'=>$fields],$actor); }
+            catch (\SiteCms\HttpError $invalid) { cmsAgentFail($invalid->status,$invalid->getMessage()); }
+            echo json_encode(['ok'=>true,'instanceId'=>$agent['instance_id'],'contentId'=>$saved['id'],'path'=>$saved['path'],'version'=>$saved['version'],'backupId'=>$backupId],JSON_THROW_ON_ERROR);
             return;
         }
         if ($action === 'analytics-apply') {

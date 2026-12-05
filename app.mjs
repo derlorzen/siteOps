@@ -5972,6 +5972,36 @@ function mcpServer(principal) {
     async ({ installationId, theme }) => toolText(await cmsController.applyTheme(installationId, theme))
   );
   registerTool(
+    'cms_media_import',
+    {
+      description:
+        'Import public HTTPS images (JPG, PNG, WebP, max. 10 MB each, up to 30) into the media library of a managed LorzCMS website. SiteOps downloads and checks every file first, then the CMS rotates, resizes and strips metadata. Returns /media/... URLs for image fields. Only on explicit user request and for images the customer may use.',
+      inputSchema: z.object({
+        installationId: z.uuid(),
+        items: z
+          .array(z.object({ url: z.string(), name: z.string() }))
+          .min(1)
+          .max(30)
+          .describe('Image source URL and file name shown in the media library')
+      })
+    },
+    async ({ installationId, items }) => toolText(await cmsController.importMedia(installationId, items))
+  );
+  registerTool(
+    'cms_content_fields',
+    {
+      description:
+        'Update fields of one published page of a managed LorzCMS website, addressed by its path. Fields are validated against the project schema (rows fields are replaced as a whole). Creates a database backup and a content revision first. Only on explicit user request.',
+      inputSchema: z.object({
+        installationId: z.uuid(),
+        path: z.string().describe('Published page path, e.g. / or /galerie/'),
+        fields: z.record(z.string(), z.unknown()).describe('Field values keyed by field name')
+      })
+    },
+    async ({ installationId, path, fields }) =>
+      toolText(await cmsController.updateContentFields(installationId, path, fields))
+  );
+  registerTool(
     'cms_admin_recovery',
     {
       description:
