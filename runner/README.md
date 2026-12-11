@@ -192,7 +192,7 @@ Konfiguriere einen dauerhaften Mount für `/data/video-studio` und
 `VIDEO_ALLOWED_HOSTS` nur für vertrauenswürdige Testseiten. Starte den
 bereits verwalteten Stack neu. Kein zweiter Container auf dem gleichen Port.
 
-Nach dem Update: `https://siteops.lorzen.cloud/video-studio` öffnen und
+Nach dem Update: `https://siteops.lorzen.de/video-studio` öffnen und
 Deutsch (Piper/Thorsten) und Englisch (Kokoro) jeweils mit einem kurzen
 Testvideo kontrollieren. Die SiteOps-API fragt den unter Einstellungen
 konfigurierten Runner ab. Der öffentliche Health-Endpunkt allein beweist

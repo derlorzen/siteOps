@@ -23,8 +23,8 @@ The dashboard and OAuth consent screens used HTTP Basic authentication. Some mob
 
 1. Merge the dedicated pull request and deploy/restart SiteOps.
 2. The dashboard_sessions MySQL table is created automatically on startup.
-3. Open https://siteops.lorzen.cloud/login in a private tab, sign in, then visit /mcp-info.
-4. In ChatGPT or Claude, reconnect the MCP endpoint https://siteops.lorzen.cloud/mcp using OAuth.
+3. Open https://siteops.lorzen.de/login in a private tab, sign in, then visit /mcp-info.
+4. In ChatGPT or Claude, reconnect the MCP endpoint https://siteops.lorzen.de/mcp using OAuth.
 5. The first OAuth consent flow redirects to login as needed, then shows Access erlauben.
 6. The MCP connection should continue to work with its access and refresh tokens after you log out from the website.
 
