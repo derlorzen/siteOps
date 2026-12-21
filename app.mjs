@@ -44,6 +44,7 @@ import { createAllInklService, allinklProvisionSchema, allinklDnsRecordSchema } 
 import { createCoolifyService, coolifySupabaseSchema } from './lib/coolify.mjs';
 import { coolifyProjectCreateSchema, coolifyGitApplicationSchema } from './lib/coolify-git.mjs';
 import { coolifyCommandRunSchema, coolifyLogsSchema, coolifyRestartSchema } from './lib/coolify-exec.mjs';
+import { registerLorzoBase } from './lib/lorzobase.mjs';
 import { renderCoolifyWorkspace } from './lib/coolify-ui.mjs';
 import { registerCoolifyDeploymentRoutes, registerCoolifyDeploymentTools } from './lib/coolify-deployer-api.mjs';
 import { renderCoolifyDeployer, renderCoolifySite } from './lib/coolify-deployer-ui.mjs';
@@ -8610,6 +8611,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
     app.addHook('onClose', async () => stopSearchConsole());
   }
   registerCoolifyDeploymentRoutes(app, coolifyDeployer);
+  registerLorzoBase(app, { db, decrypt, storeSetting, page });
   registerToolsRoutes(app, { db, page, publicBaseUrl: () => cfg.publicBaseUrl, service: toolsService });
   registerCalendarBridgeRoutes(app, { service: calendarBridge, page, publicBaseUrl: () => cfg.publicBaseUrl });
   if (databaseReady) {
