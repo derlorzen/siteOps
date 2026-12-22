@@ -129,3 +129,21 @@ jobs:
           DASHBOARD_USER: ci
           DASHBOARD_PASSWORD: ci-password
         run: npm test
+  runner:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/browser-runner-smoke.yml
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [registry, validate, runner]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Promote tested main commit without rewriting history
+        run: |
+          set -eu
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "$GITHUB_SHA:refs/heads/production"

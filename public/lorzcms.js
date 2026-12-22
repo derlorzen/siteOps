@@ -118,6 +118,8 @@
   const attach = byId('cmsAttach');
   if (attach) {
     const selection = attach.elements.namedItem('site');
+    const fromSite=new URLSearchParams(location.search).get('site');
+    if(fromSite)selection.value=fromSite;
     const updateAddress = () => {
       const url = selection.selectedOptions?.[0]?.dataset?.url;
       if (url) attach.elements.namedItem('baseUrl').value = url;

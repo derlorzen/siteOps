@@ -128,17 +128,23 @@
     const clock=$('crmTimerClock');if(clock)clock.textContent=hour(durationStarted(running.started_at));
     root.querySelectorAll('[data-running-clock]').forEach(e=>{e.textContent=hour(durationStarted(running.started_at));});
   }
-  async function reload() {
+  const loadedSources=new Set();
+  async function reload(onlyMissing=false) {
     // The board must remain usable even when an unrelated invoice, site or settings endpoint is unavailable.
     const names=['customers','projects','tasks','entries','invoices','sites','settings','siteLinks','cmsInstallations'];
     const urls=[
       '/api/billing/customers','/api/billing/projects','/api/billing/tasks',
       '/api/billing/entries','/api/billing/invoices','/api/sites','/api/billing/settings','/api/site-projects','/api/lorzcms/overview'
     ];
-    const results=await Promise.allSettled(urls.map(url=>api(url)));
+    const section=currentRoute().section;
+    const needed=new Set(['customers','projects','entries',...({
+      projects:['tasks','sites','siteLinks'], project:['tasks','sites','siteLinks','cmsInstallations','invoices'],
+      invoices:['invoices','tasks'],settings:['settings'],time:['tasks'],customers:['invoices','tasks']
+    }[section]||[])]);
+    const results=await Promise.allSettled(urls.map((url,i)=>needed.has(names[i])&&(!onlyMissing||!loadedSources.has(names[i]))?api(url):undefined));
     for (let i=0;i<names.length;i++){
       const result=results[i];
-      if(result.status==='fulfilled'){state[names[i]]=result.value;delete state.sourceErrors[names[i]];}
+      if(result.status==='fulfilled'){if(result.value===undefined)continue;loadedSources.add(names[i]);state[names[i]]=result.value;delete state.sourceErrors[names[i]];}
       else if(i<2) throw Error('Kunden und Projekte konnten nicht geladen werden: '+userError(result.reason));
       else {
         state.sourceErrors[names[i]]=true;
@@ -152,7 +158,7 @@
     render();
   }
   async function reloadAfterChange(reloadBoard=false) {
-    await reload();
+    loadedSources.clear();await reload();
     if(reloadBoard&&state.projectId)await loadBoard(state.projectId);
   }
   async function loadBoard(id) {
@@ -188,6 +194,7 @@
   }
   function navigate(path) {
     if(window.location.pathname!==path)history.pushState({},'',path);
+    void reload(true).catch(error=>notice(userError(error),true));
     render();
     const route=currentRoute();
     if(route.section==='project'){
@@ -292,8 +299,8 @@
         [(Number(time.unbilled_seconds||0)/3600).toFixed(1)+' h','Noch nicht abgerechnet','billing'],
         [eur(time.unbilled_cents),'Offener Leistungswert','billing']
       ].map(([value,label,section])=>'<button type="button" class="crm-project-kpi" data-action="project-section" data-section="'+section+'"><strong>'+esc(value)+'</strong><small>'+esc(label)+'</small></button>').join('')+'</div>'+
-      '<h3>Website-Zustand</h3>'+
-      (data.sites.length?data.sites.map(site=>'<a class="crm-360-site" href="/sites/'+encodeURIComponent(site.slug)+'"><span><strong>'+esc(site.name)+'</strong><small>'+esc(site.domain)+'</small></span>'+
+      '<div class="hub-head"><h3>Website-Zustand</h3><a href="/setup?project_id='+encodeURIComponent(state.projectId)+'">Website hinzufügen</a></div>'+
+      (data.sites.length?data.sites.map(site=>'<a class="crm-360-site" href="/sites/'+encodeURIComponent(site.slug)+'"><span><strong>'+esc(site.name)+'</strong><small>'+esc(site.domain)+'</small><small>'+esc([({coolify:'Coolify',hostinger_git:'Hostinger Git',webspace:'Webspace'})[site.deployment_mode],site.deployment_status,site.cms_version?'LorzCMS '+site.cms_version:'',site.ssl_days!=null?'SSL · '+site.ssl_days+' Tage':'SSL offen',site.last_backup_at?'Backup · '+day(site.last_backup_at):'Kein Backup-Nachweis'].filter(Boolean).join(' · '))+'</small></span>'+
         badge(site.status?.label||'Status unbekannt',site.status?.tone==='positive'?'positive':site.status?.tone==='danger'?'danger':'')+'</a>').join(''):'<p class="crm-muted">Noch keine Websites im Projekt.</p>')+
       (activeIncidents.length?'<p>'+activeIncidents.length+' offene Störung(en). Details findest du in der Website-Überwachung.</p>':'')+
       button('Websites verwalten','project-section','data-section="websites"','crm-btn-ghost')+'</section>';
@@ -1200,6 +1207,7 @@
     window.history.replaceState(null,'',url);
   }
   window.addEventListener('popstate',()=>{
+    void reload(true).catch(error=>notice(userError(error),true));
     if(currentRoute().section==='time')readTimeFilters();
     render();const route=currentRoute();
     if(route.section==='project'&&route.id!==state.projectId)void loadBoard(route.id);

@@ -261,6 +261,11 @@
     }
   });
   const sslForm = $('allinklSslEnable');
+  const selectedDomain=new URLSearchParams(location.search).get('domain');
+  if(sslForm&&selectedDomain&&/^[a-z0-9.-]{1,253}$/i.test(selectedDomain)){
+    sslForm.elements.namedItem('hostname').value=selectedDomain;
+    if(location.hash==='#ssl')requestAnimationFrame(()=>$('ui-tab-ssl')?.click());
+  }
   const sslRows = $('allinklSslRows');
   const sslStatus = $('allinklSslStatus');
   async function refreshSsl() {

@@ -1,0 +1,13 @@
+{
+  "provider": "node",
+  "packages": { "node": "26.15.1" },
+  "steps": {
+    "install": {
+      "commands": [
+        { "src": "package.json", "dest": "package.json" },
+        { "src": "package-lock.json", "dest": "package-lock.json" },
+        "npm ci --ignore-scripts --no-audit --no-fund"
+      ]
+    }
+  }
+}
