@@ -41,6 +41,8 @@ test('backup evidence and version comparisons preserve an unknown state', () => 
   assert.equal(newer('26.9.9', '26.15.1'), true);
   assert.equal(newer('26.15.1', null), null);
   assert.equal(jobState('verifying'), 'running');
+  assert.equal(jobState('stale'), 'unknown');
+  assert.equal(jobState('expired'), 'cancelled');
   assert.equal(jobState('pending'), 'waiting');
   assert.equal(jobState('invalid'), 'unknown');
 });
