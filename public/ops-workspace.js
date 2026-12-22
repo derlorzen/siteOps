@@ -42,6 +42,7 @@
     if(current==='/youtube')return '/youtube';
     if(current==='/settings')return '/settings'+(['system','backups','defaults','alerts','seo'].includes(location.hash.slice(1))?location.hash:'#system');
     if(current.startsWith('/billing/projects'))return '/billing';
+    if(current.startsWith('/incidents/'))return '/incidents';
     if(current.startsWith('/sites/'))return '/websites';
     if(current.startsWith('/lorzcms'))return '/lorzcms';
     if(current.startsWith('/hosting'))return '/hosting';
@@ -64,7 +65,11 @@
     const parent=selected?.dataset.navParent;
     $('#siteopsCurrentPage').textContent=parent?parent+' / '+label:label;
     const video=href.startsWith('/video-suite')||href==='/youtube';
-    const action=$('.ops-top-new');action.href=video?'/video-suite#ideas':'/setup';action.textContent=video?'+ Neues Video':'+ Website';
+    const action=$('.ops-top-new');
+    const target=video?['/video-suite#ideas','+ Neues Video']:href==='/'?['/setup','+ Website']:href==='/incidents'?['/websites','Websites']:null;
+    action.hidden=!target;
+    if(target)[action.href,action.textContent]=target;
+    if(typeof window.refreshShortcuts==='function')window.refreshShortcuts();
   }
   // Settings uses one established page; anchors expose its existing sections
   // without duplicating forms or creating conflicting configuration endpoints.
@@ -159,7 +164,7 @@
     if(!box){
       box=document.createElement('div');box.className='ops-site-project';box.id='opsSiteProject';
       const header=$('.ops-main > header');
-      header?.insertAdjacentElement('afterend',box);
+      ($('.ops-main .ops-diagnosis')||header)?.insertAdjacentElement('afterend',box);
     }
     if(!box)return;
     box.innerHTML='<div><strong>'+
@@ -242,4 +247,126 @@
       .then(([,site])=>renderSiteAssignment(site))
       .catch(error=>notice('Projektzuordnung konnte nicht geladen werden: '+error.message,true));
   }
+})();
+
+(() => {
+ const byId=id=>document.getElementById(id);
+ if(!byId('siteopsMain'))return;
+ const read=(key,fallback=[])=>{try{return JSON.parse(localStorage.getItem('siteops:'+key))??fallback}catch{return fallback}};
+ const save=(key,value)=>{try{localStorage.setItem('siteops:'+key,JSON.stringify(value))}catch{}};
+ const theme=byId('toggleTheme');
+ function apply(dark){document.body.classList.toggle('ops-night',dark);theme?.setAttribute('aria-pressed',String(dark));if(theme)theme.textContent=dark?'Hellmodus':'Dunkelmodus'}
+ apply(read('dark',false));
+ theme?.addEventListener('click',()=>{const v=!document.body.classList.contains('ops-night');apply(v);save('dark',v)});
+ const star=document.createElement('button');star.type='button';star.className='ghost hub-star';
+ document.querySelector('.ops-top-actions')?.prepend(star);
+ const pages=key=>{const data=read(key);return Array.isArray(data)?data.filter(x=>typeof x?.path==='string'&&/^\/[A-Za-z0-9_/%.-]+$/.test(x.path)&&!x.path.includes('//')):[]};
+ function list(node,rows,empty){
+   if(!node)return;node.replaceChildren();
+   if(!rows.length)node.textContent=empty;
+   for(const item of rows){const a=document.createElement('a');a.textContent=item.title;a.href=item.path;a.className='hub-item';node.append(a)}
+ }
+ function refresh(){
+   const path=location.pathname, title=document.querySelector('.ops-main h1')?.textContent?.trim()||document.title.split(' · ')[0];
+   const saved=pages('favorites'),pinned=saved.some(x=>x.path===path);
+   star.hidden=path==='/'||path==='/favorites';star.textContent=pinned?'★':'☆';star.setAttribute('aria-pressed',String(pinned));
+   star.title=pinned?'Favorit entfernen':'Als Favorit speichern';star.setAttribute('aria-label',star.title);
+   star.onclick=()=>{save('favorites',pinned?saved.filter(x=>x.path!==path):[{path,title},...saved]);refresh()};
+   let recent=pages('recent');
+   if(!star.hidden&&title){recent=[{path,title},...recent.filter(x=>x.path!==path)].slice(0,12);save('recent',recent)}
+   list(byId('savedPages'),saved,'Noch keine Favoriten. Nutze den Stern in der Kopfzeile.');
+   list(byId('recentPages'),recent,'Noch keine besuchten Seiten.');
+   if(byId('homeRecent')){byId('homeRecent').hidden=!recent.length;list(byId('homeRecent').querySelector('div'),recent.slice(0,4),'')}
+ }
+ window.refreshShortcuts=()=>requestAnimationFrame(refresh);refresh();
+ byId('clearRecent')?.addEventListener('click',()=>{save('recent',[]);refresh()});
+ const metric=byId('fleetMetric');
+ if(metric){
+ const message=(title,hint)=>{const a=document.createElement('a'),strong=document.createElement('strong'),sub=document.createElement('small'),span=document.createElement('span');a.href=metric.href;a.className='hub-item';strong.textContent=title;sub.textContent=hint;span.append(strong,sub);a.append(span);byId('fleetIssues').append(a)};
+ fetch('/api/lorzobase',{signal:AbortSignal.timeout(18000)}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{
+   if(data.configError||!data.items?.length)throw Error();
+   const n=data.items.length,verified=data.items.filter(x=>x.extra?.backups?.some(b=>b.verified&&b.status==='ok')).length;
+   metric.querySelector('strong').textContent=verified+' / '+n;metric.querySelector('small').textContent='LorzoBase · Integrität nachgewiesen';
+   if(n>verified)message((n-verified)+' von '+n+' Datenbanken ohne Backup-Nachweis','Zugriff und letzte Sicherung in LorzoBase prüfen →');
+   const failures=data.items.filter(x=>x.status!=='healthy');
+   if(failures.length){message('Instanz prüfen · '+failures.map(x=>x.name).join(', '),'LorzoBase öffnen →');byId('fleetIssues').lastChild.href='/lorzobase'}
+ }).catch(()=>{metric.querySelector('small').textContent='LorzoBase · Nachweise nicht verfügbar'});
+ }
+ document.addEventListener('click',event=>{if(event.target.closest('[data-reload]')&&!document.querySelector('[src*="product-workspace"]'))location.reload()});
+})();
+
+(() => {
+ const $=id=>document.getElementById(id),form=$('siteForm');
+ if(!form||!$('setupSteps'))return;
+ const [intro,web,git,test,monitor]=form.querySelectorAll(':scope > section.form-card');
+ const sections=[intro,web,git,test,monitor],positions=[1,2,2,3,4];
+ const project=$('chooseProject'),customer=$('chooseCustomer'),newName=$('createCustomerName'),projectName=$('createProjectName');
+ const submit=form.querySelector('button[type="submit"]'),mode=form.elements.namedItem('deploymentMode');
+ const active=()=>mode.value==='hostinger_git'?git:web;
+ const nav=$('setupSteps');
+ let step=1;
+ function show(n){
+   step=n;form.dataset.step=String(n);
+   sections.forEach((s,i)=>s.hidden=positions[i]!==n||(n===2&&s!==active()));
+   [...nav.children].forEach((a,i)=>i===n-1?a.setAttribute('aria-current','step'):a.removeAttribute('aria-current'));
+   $('stepBack').hidden=n===1;$('stepNext').hidden=n===4;submit.hidden=n!==4;
+   $('saveSiteStatus').textContent='';
+ }
+ function move(n){
+   if(n<1||n>4)return;
+   if(n>step){
+     for(const el of form.elements)if(el.closest('section')&&!el.closest('section').hidden&&!el.reportValidity())return;
+     if(n>step+1)n=step+1;
+   }
+   show(n);nav.scrollIntoView({block:'start'});nav.children[n-1].focus({preventScroll:true});
+ }
+ ['Projekt & Website','Hosting','Verbindung','Betrieb'].forEach((name,i)=>{
+    const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent=(i+1)+' · '+name;b.onclick=()=>move(i+1);nav.append(b);
+ });
+ form.addEventListener('invalid',e=>{const i=sections.indexOf(e.target.closest('section'));if(i>=0&&positions[i]!==step)show(positions[i])},true);
+ $('stepBack').onclick=()=>move(step-1);$('stepNext').onclick=()=>move(step+1);
+ mode.addEventListener('change',()=>show(step));show(1);
+ function fields(){
+   for(const [el,on] of [[customer,project.value==='new'],[newName,project.value==='new'&&customer.value==='new'],[projectName,project.value==='new']]){
+     el.parentElement.hidden=!on;el.disabled=!on;el.required=on;
+     if(el instanceof HTMLInputElement)el.pattern='.*\\S.*';
+   }
+ }
+ project.onchange=customer.onchange=fields;
+ async function api(url,body,method='POST'){
+   const r=await fetch(url,body?{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});
+   const x=await r.json();if(!r.ok)throw Error(x.message||'Anfrage fehlgeschlagen');return x;
+ }
+ Promise.all([api('/api/billing/projects'),api('/api/billing/customers')]).then(([projects,customers])=>{
+   for(const x of projects)project.add(new Option(x.customer_name+' / '+x.name,x.id));
+   for(const x of customers)customer.add(new Option(x.name,x.id));
+   const initial=new URLSearchParams(location.search).get('project_id');
+   if(!project.value&&projects.some(x=>x.id===initial))project.value=initial;
+   $('projectInfo').textContent='Neue Kunden und Projekte werden erst nach dem Speichern der Website angelegt.';fields();
+ }).catch(()=>{$('projectInfo').textContent='Kunden und Projekte konnten nicht geladen werden. Die Zuordnung ist später in der Website möglich.'});
+ window.finishSiteSetup=async(x,domain)=>{
+   const base='/sites/'+encodeURIComponent(x.slug),out=document.createElement('section');
+   out.className='hub-box';out.tabIndex=-1;
+   out.innerHTML='<h2>Website angelegt</h2><p role="status"></p><div class="hub-tabs"></div>';
+   form.after(out);out.focus();const status=out.querySelector('p');
+   function action(url,text){const a=document.createElement('a');a.href=url;a.textContent=text;out.lastChild.append(a)}
+   action('/hosting?domain='+encodeURIComponent(domain)+'#ssl','SSL prüfen und einrichten');
+   if($('chooseSearch').value==='yes')action(base+'/search-console','Search Console verbinden');
+   action(base,'Website öffnen');
+   status.textContent='Die Überwachung verwendet HTTPS. Prüfe das Zertifikat beim zuständigen Hoster.';
+   if(project.value==='none')return;
+   let cid=customer.value,pid=project.value;
+   try{
+     if(pid==='new'){
+       if(cid==='new')cid=(await api('/api/billing/customers',{name:newName.value.trim()})).id;
+       pid=(await api('/api/billing/projects',{customer_id:cid,name:projectName.value.trim()})).id;
+     }
+     await api('/api/sites/'+encodeURIComponent(x.id)+'/project',{project_id:pid},'PUT');
+     action('/billing/projects/'+encodeURIComponent(pid),'Zum Projekt');
+     status.textContent='Projekt zugeordnet. '+status.textContent;
+   }catch(error){
+     status.textContent='Die Website ist gespeichert. Zuordnung offen. '+error.message+' Prüfe vorhandene Kunden und Projekte und ergänze die Zuordnung in der Website.';
+     action('/billing','Zuordnung prüfen');
+   }
+ };
 })();

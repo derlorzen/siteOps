@@ -14,7 +14,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run capabilities && git diff --exit-code -- docs/UI-MCP-COVERAGE.md
   validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 26]
     runs-on: ubuntu-latest
     env:
       SITEOPS_APPROVAL_MODE: required
@@ -35,7 +49,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Install dependencies
@@ -74,8 +88,6 @@ jobs:
         env:
           RUN_CRM_BROWSER_TESTS: '1'
         run: node --test test/billing-crm-browser.test.mjs
-      - name: UI and MCP coverage registry
-        run: npm run capabilities && git diff --exit-code -- docs/UI-MCP-COVERAGE.md
       - name: Product workflows, responsive layout and accessibility
         timeout-minutes: 4
         env:
@@ -88,7 +100,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: siteops-product-qa
+          name: siteops-product-qa-${{ matrix.node }}
           path: |
             .test-runtime/product-ui/
             .test-runtime/analytics-after/
@@ -117,3 +129,21 @@ jobs:
           DASHBOARD_USER: ci
           DASHBOARD_PASSWORD: ci-password
         run: npm test
+  runner:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/browser-runner-smoke.yml
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [registry, validate, runner]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Promote tested main commit without rewriting history
+        run: |
+          set -eu
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "$GITHUB_SHA:refs/heads/production"

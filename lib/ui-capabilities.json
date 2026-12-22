@@ -1073,5 +1073,29 @@
   },
   "POST /api/video-suite/production-guidelines": {
     "tools": ["video_production_guidelines_save"]
+  },
+  "GET /api/lorzobase": {
+    "tools": [],
+    "status": "ui_only",
+    "reason": "Instanzübersicht und Betriebsdaten der privaten LorzoBase-Konfiguration.",
+    "ui": "/lorzobase"
+  },
+  "POST /api/lorzobase/:id/connect": {
+    "tools": [],
+    "status": "ui_only",
+    "reason": "Das MCP-Token wird ausschließlich in einer angemeldeten Sitzung hinterlegt.",
+    "ui": "/lorzobase"
+  },
+  "POST /api/lorzobase/:id/prepare": {
+    "tools": [],
+    "status": "ui_only",
+    "reason": "Vorschau und Freigabe sind an die aktuelle Sitzung gebunden.",
+    "ui": "/lorzobase"
+  },
+  "POST /api/lorzobase/:id/execute": {
+    "tools": [],
+    "status": "ui_only",
+    "reason": "Ausführung erfordert die sitzungsgebundene Vorschau und Bestätigung.",
+    "ui": "/lorzobase"
   }
 }

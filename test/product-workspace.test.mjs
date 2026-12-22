@@ -26,9 +26,15 @@ test('website health distinguishes disabled, unknown, stale, failed and verified
 test('portfolio filters relationships, sorts and paginates the same model for UI and MCP', async () => {
   const service = createWorkspaceOverview({
     db: {
-      query: async sql => {
+      query: async (sql, params) => {
         assert.doesNotMatch(sql, /credentials|password|SELECT s\.\*/);
-        return [[site, { ...site, id: '22222222-2222-4222-8222-222222222222', name: 'Atelier', last_check_ok: 0 }]];
+        const rows = [{ ...site, id: '22222222-2222-4222-8222-222222222222', name: 'Atelier', last_check_ok: 0 }, site];
+        const selected = params.includes('unknown') ? [] : params.includes('%Partner%') ? [site] : rows;
+        if (sql.includes('COUNT(*) total_sites'))
+          return [[{ total_sites: 2, total: selected.length, n_online: 1, n_attention: 1 }]];
+        assert.match(sql, /LIMIT \? OFFSET \?/);
+        if (params.at(-2) === 1) assert.match(sql, /FIELD\(health|ORDER BY name/);
+        return [selected.slice(params.at(-1), params.at(-1) + params.at(-2))];
       }
     },
     activity: { list: async () => ({ entries: [] }) },
@@ -62,7 +68,12 @@ test('partial dashboard outages do not become empty successful sources; embedded
   assert.doesNotMatch(JSON.stringify(data), /db-secret/);
   assert.match(renderWorkHome(data), /nicht verfügbar/);
   const loaded = createWorkspaceOverview({
-    db: { query: async () => [[{ ...site, name: '</script><script>alert(1)</script>' }]] },
+    db: {
+      query: async sql =>
+        sql.includes('COUNT(*) total_sites')
+          ? [[{ total: 1, total_sites: 1, n_online: 1 }]]
+          : [[{ ...site, name: '</script><script>alert(1)</script>' }]]
+    },
     activity: {},
     dueTasks: async () => [],
     now: () => now

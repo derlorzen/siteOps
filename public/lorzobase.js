@@ -45,7 +45,7 @@
     update: ['Updates', x => x.update === true],
     backup: ['Ohne Backup-Nachweis', x => !x.extra?.backups?.some(b => b.verified && b.status === 'ok')]
   };
-  let active = 'all',
+  let active = Object.hasOwn(filter,location.hash.slice(1)) ? location.hash.slice(1) : 'all',
     items = [],
     target,
     selected;
@@ -102,7 +102,7 @@
       <div class="lb-block"><h3>Version &amp; Deployment</h3>
       <p>${x.current ? esc(x.current) + ' · ' + esc(x.source) : 'Version nicht ermittelt'}${target ? ' · GitHub main ' + esc(target) : ''}${x.branch ? ' · Branch ' + esc(x.branch) : ''}</p>
       <p>${x.kind === 'service' ? 'Den Image-Tag nach einem geprüften Backup in Coolify ändern.' : 'Die Zielversion zuerst im Git-Projekt festlegen. Vor dem Deployment ist ein geprüftes Backup aus der letzten Stunde erforderlich.'}</p>
-      <div class="lb-links">${link('https://github.com/derlorzen/LorzoBase/blob/main/docs/operations/upgrade.md', 'Update-Anleitung')}${x.kind === 'application' && x.extra && x.branch ? action(x, 'deploy') : ''}</div></div>
+      <div class="lb-links">${link('https://github.com/derlorzen/LorzoBase/blob/main/docs/operations/upgrade.md', 'Update-Anleitung')}${x.kind === 'application' && x.extra && x.branch ? (x.extra.backups?.some(b=>b.status==='ok'&&[b.finished,b.verified].every(v=>v&&Date.parse(v)<=Date.now()&&Date.now()-Date.parse(v)<3600000))?action(x, 'deploy'):'<strong>Freigabe fehlt · Neues Backup erstellen und prüfen</strong>') : ''}</div></div>
       <div class="lb-block"><h3>Speicher &amp; Backups</h3>
       <p>Datenbank · ${size(x.extra?.dbBytes)} &nbsp; Dateien · ${size(x.extra?.fileBytes)}</p>
       ${x.extra?.backups?.length ? x.extra.backups.map(b => `<div class="lb-back"><div>${time(b.finished || b.started)} · ${size(b.size)} · ${esc(b.status)}<small>${b.encrypted ? 'Verschlüsselt' : 'Ohne Verschlüsselungsnachweis'} · ${b.verified ? 'Geprüft am ' + time(b.verified) : 'Ungeprüft'}</small></div><div class="lb-links">${b.status === 'ok' ? ['verify_backup', 'test_restore_backup', 'restore_backup'].map(k => action(x, k, b.id)).join('') : ''}</div></div>`).join('') : '<p>' + (x.extra?.backups ? 'Keine Sicherungen vorhanden.' : x.api ? 'Für Größe und Sicherungsverlauf werden die MCP-Leserechte für Monitoring und Backups benötigt.' : 'Der Dienst ist nur im internen Netzwerk erreichbar. Speicher und Backups im jeweiligen Stack prüfen.') + '</p>'}
@@ -163,7 +163,7 @@
   $('filters').onclick = e => {
     const b = e.target.closest('button');
     if (b) {
-      active = b.dataset.filter;
+      active = b.dataset.filter; history.replaceState(null,'','#'+active);
       render();
       $('filters').querySelector('[aria-pressed=true]').focus();
     }

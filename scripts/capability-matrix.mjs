@@ -33,7 +33,7 @@ export async function collectCapabilities() {
           module: mapped[0]?.module || route.path.split('/')[2],
           tools: entry.tools,
           service: [...new Set(mapped.map(tool => tool.service))].join(', ') || 'Dashboard-Administration',
-          ui: mapped[0]?.ui || '/mcp-info',
+          ui: mapped[0]?.ui || entry.ui || '/mcp-info',
           access: mapped.some(tool => tool.access === 'write')
             ? 'write'
             : mapped.length

@@ -15,7 +15,7 @@ test('the upstream FFmpeg workflow is available as one built-in Video Suite skil
   assert.equal(ffmpegSkillSource.availableToolsUpstream, 42);
 });
 
-test('the work homepage shows the FFmpeg skill and links to its SiteOps entry and source', () => {
+test('the work homepage keeps video tools in the video workspace', () => {
   const html = renderWorkHome({
     websites: {
       items: [],
@@ -26,9 +26,6 @@ test('the work homepage shows the FFmpeg skill and links to its SiteOps entry an
     activity: { entries: [] },
     sources: { tasks: { status: 'available' }, activity: { status: 'available' } }
   });
-  assert.match(html, /SiteOps-Skills/);
-  assert.ok(html.includes(ffmpegVideoSkill.name));
-  assert.ok(html.includes('/video-suite#templates'));
-  assert.ok(html.includes(ffmpegSkillSource.url));
-  assert.match(html, /nicht automatisch installiert/);
+  assert.ok(!html.includes(ffmpegVideoSkill.name));
+  assert.match(html, /Was braucht Aufmerksamkeit/);
 });

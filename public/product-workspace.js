@@ -1,3 +1,4 @@
+import {websiteRows} from './website-rows.js';
 /* Shared interactions: lists, recoverable states and MCP administration. */
 (() => {
   'use strict';
@@ -18,10 +19,7 @@
     const errorBox = $('websiteLoadError');
     const render = value => {
       data = value;
-      $('websiteRows').innerHTML = data.items.map(site => {
-        const url = '/sites/' + encodeURIComponent(site.slug);
-        return '<tr><td data-label="Website"><a class="ui-identity" href="'+url+'">'+esc(site.name)+'</a><small>'+esc(site.domain)+'</small></td><td data-label="Status"><span class="ui-status" data-tone="'+esc(site.status.tone)+'">'+esc(site.status.label)+'</span><small>'+esc(date(site.last_checked_at))+'</small></td><td data-label="Kunde / Projekt">'+(site.project_id ? '<a href="/billing/projects/'+encodeURIComponent(site.project_id)+'">'+esc(site.project_name)+'</a><small>'+esc(site.customer_name)+'</small>' : '<span class="ui-muted">Eigenständige Website</span>')+'</td><td data-label="Nächster Schritt"><a class="ui-row-action" href="'+url+'">'+(site.status.code==='attention' ? 'Problem prüfen' : site.status.code==='unknown' ? 'Status prüfen' : 'Website öffnen')+' <span aria-hidden="true">→</span></a></td></tr>';
-      }).join('');
+      $('websiteRows').innerHTML = websiteRows(data.items);
       $('websiteEmpty').hidden = data.items.length > 0;
       $('websiteResultCount').textContent = data.total + ' von ' + data.total_sites + ' Websites';
       $('websiteRange').textContent = (data.total ? data.filters.offset + 1 : 0) + '–' + Math.min(data.filters.offset + data.items.length, data.total) + ' von ' + data.total;
@@ -31,7 +29,7 @@
     async function load(offset = 0, updateUrl = true) {
       request?.abort();
       const current = new AbortController(); request = current;
-      const params = new URLSearchParams(new FormData(form)); params.set('offset', offset);
+      const params = new URLSearchParams(new FormData(form)); params.set('offset', offset); for(const key of ['project_id','customer_id','limit']) if(data.filters[key])params.set(key,data.filters[key]);
       $('websiteCollection').setAttribute('aria-busy','true'); errorBox.hidden = true;
       try {
         const value = await api('/api/workspace/websites?' + params, {signal:current.signal});

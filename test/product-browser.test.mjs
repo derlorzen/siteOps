@@ -447,6 +447,17 @@ test(
       }
     }
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('https://siteops.test/setup');
+    await page.selectOption('#chooseProject', 'none');
+    await page.fill('#siteForm [name=name]', 'Test');
+    await page.fill('#siteForm [name=domain]', 'test.example');
+    for (const step of [2, 3, 4]) {
+      await page.click('#stepNext');
+      assert.equal(await page.getAttribute('#siteForm', 'data-step'), String(step));
+    }
+    await page.selectOption('#chooseSearch', 'yes');
+    await page.click('#stepBack');
+    assert.equal(await page.getAttribute('#siteForm', 'data-step'), '3');
     await page.goto('https://siteops.test/websites');
     await page.getByRole('searchbox', { name: 'Websites durchsuchen' }).fill('Atelier');
     await page.waitForFunction(() => document.querySelector('#websiteResultCount').textContent === '1 von 2 Websites');

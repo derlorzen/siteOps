@@ -225,7 +225,7 @@ test('autopilot reports failures honestly, can retry, wait for approval and be c
   assert.equal(review.calls.createJob.length, 0);
   await assert.rejects(review.autopilot.act({ id: second.id, action: 'retry' }), { statusCode: 409 });
   await review.autopilot.act({ id: second.id, action: 'approve' });
-  state = await review.run(second.id, 1);
+  await review.run(second.id, 1);
   assert.equal(review.calls.render.length, 1);
   state = await review.autopilot.act({ id: second.id, action: 'cancel' });
   assert.equal(state.status, 'cancelled');
@@ -290,7 +290,7 @@ test('a rejected storyboard is reworked with the owner feedback and a new start 
   assert.equal(state.stage, 'plan');
   assert.equal(state.options.start_url, 'https://frontend.test/');
   assert.equal(state.options.login_profile_id, undefined);
-  state = await run(started.id, 1);
+  await run(started.id, 1);
   const second = calls.chat[1];
   assert.match(second.message, /Stay in the storefront, no admin scenes\./);
   assert.match(second.message, /All recordings start at https:\/\/frontend\.test\//);
@@ -298,7 +298,7 @@ test('a rejected storyboard is reworked with the owner feedback and a new start 
   assert.equal(second.context.scenes.length, 3);
   assert.ok(!JSON.stringify(second.context.scenes).includes('demoSteps'));
   // Recordings are planned again from the new address.
-  state = await run(started.id, 1);
+  await run(started.id, 1);
   assert.equal(calls.inspect.at(-1).url, 'https://frontend.test/');
   assert.equal(calls.inspect.at(-1).login_profile_id, undefined);
   state = await run(started.id, 3);
@@ -363,11 +363,11 @@ test('the address in the request wins, cookie banners are closed and search fiel
   });
   assert.equal(started.options.start_url, 'https://shop.test/tools/convert');
   assert.equal(started.options.login_profile_id, undefined);
-  let state = await run(started.id, 1);
+  await run(started.id, 1);
   // Research closed the banner before reading the page; the cookie heading is not part of the facts.
   assert.deepEqual(calls.inspect[1].steps, [{ action: 'click', selector: '#needed' }]);
   assert.doesNotMatch(calls.chat[0].message, /Cookie settings/);
-  state = await run(started.id, 1);
+  const state = await run(started.id, 1);
   const proof = calls.inspect.at(-1).steps;
   assert.deepEqual(proof, [
     { action: 'click', selector: '#needed' },

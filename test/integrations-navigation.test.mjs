@@ -3,15 +3,24 @@ import assert from 'node:assert/strict';
 import { workspaceNavigation, renderWorkspaceShell } from '../lib/workspace-shell.mjs';
 import { readFile } from 'node:fs/promises';
 
-test('one integration group links to hosting, deployment, Google, YouTube and MCP', () => {
-  const group = workspaceNavigation.find(item => item.label === 'Integrationen');
-  assert.deepEqual(
-    group.children.map(item => item.href),
-    ['/mcp-info', '/hosting', '/coolify', '/search-console', '/youtube', '/calendar-bridge']
-  );
+test('navigation groups by workflow, with one destination per tool', () => {
+  const links = workspaceNavigation.flatMap(item => item.children || [item]).map(item => item.href);
+  assert.equal(links.length, new Set(links).size);
+  for (const href of [
+    '/hosting',
+    '/lorzobase',
+    '/coolify',
+    '/search-console',
+    '/youtube',
+    '/calendar-bridge',
+    '/video-suite',
+    '/mcp-info',
+    '/jobs',
+    '/updates'
+  ])
+    assert.ok(links.includes(href));
   const html = renderWorkspaceShell('<h1>Test</h1>', 'Test');
   assert.equal((html.match(/class="siteops-sidebar/g) || []).length, 1);
-  assert.ok(!workspaceNavigation.find(item => item.href === '/video-suite').children);
 });
 test('settings links target the existing sections and preserve one form implementation', async () => {
   const group = workspaceNavigation.find(item => item.label === 'Einstellungen');
