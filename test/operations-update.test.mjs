@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { diagnose, alertTitle } from '../lib/monitor-diagnosis.mjs';
 import { readIncident, renderIncident } from '../lib/incident-view.mjs';
+import { changeLabel } from '../lib/operation-status.mjs';
 import { jobState, backupHealth, newer } from '../lib/operations-hub.mjs';
 import { renderWorkHome } from '../lib/product-ui.mjs';
 import { reviewOptions } from '../lib/project-review.mjs';
@@ -68,4 +69,14 @@ test('review candidates exclude internal metadata and draft invoices', () => {
   );
   assert.equal(rows.length, 2);
   assert.doesNotMatch(JSON.stringify(rows), /private/);
+});
+
+test('website changes distinguish transferred files, an unhealthy check and an unconfirmed trigger', () => {
+  assert.equal(jobState('deployed'), 'completed');
+  assert.equal(changeLabel('deployed'), 'Übertragen');
+  assert.equal(jobState('deployed_unhealthy'), 'failed');
+  assert.match(changeLabel('deployed_unhealthy'), /fehlgeschlagen/);
+  assert.equal(jobState('deploy_triggered'), 'unknown');
+  assert.match(changeLabel('deploy_triggered'), /Ergebnis offen/);
+  assert.equal(changeLabel('legacy'), 'legacy');
 });
