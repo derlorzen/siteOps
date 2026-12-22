@@ -1,6 +1,6 @@
 {
   "name": "lorzen-siteops",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -20,9 +20,8 @@
     "capabilities": "node scripts/capability-matrix.mjs"
   },
   "dependencies": {
-    "@crawlee/basic": "^3.18.4",
-    "@crawlee/memory-storage": "^3.18.3",
-    "@fastify/rate-limit": "^10.2.2",
+    "@crawlee/basic": "^4.0.2",
+    "@fastify/rate-limit": "^11.3.1",
     "@modelcontextprotocol/node": "^2.1.3",
     "@modelcontextprotocol/server": "^2.6.0",
     "acme-client": "5.4.0",
@@ -33,8 +32,8 @@
     "nodemailer": "^10.6.10",
     "php-parser": "^3.7.0",
     "saxes": "6.0.0",
-    "ssh2-sftp-client": "^12.1.1",
-    "web-push": "^3.6.7",
+    "ssh2-sftp-client": "^13.0.1",
+    "web-push": "^4.0.0",
     "yaml": "^2.9.1",
     "zod": "^4.1.11"
   },
@@ -42,7 +41,7 @@
     "@axe-core/playwright": "^4.14.0",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
-    "prettier": "3.9.9"
+    "prettier": "3.10.3"
   },
   "license": "PolyForm-Noncommercial-1.0.0",
   "repository": {
