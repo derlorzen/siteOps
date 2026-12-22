@@ -18,7 +18,7 @@
 # the build fails loudly instead of silently running a mismatched browser
 # if package.json's playwright range moves to a new major/minor and this
 # isn't bumped to match; run `npm ls playwright` in runner/ to check.
-ARG PLAYWRIGHT_VERSION=1.63.0
+ARG PLAYWRIGHT_VERSION=1.66.1
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
 
 ARG PLAYWRIGHT_VERSION

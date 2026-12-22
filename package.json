@@ -1,10 +1,10 @@
 {
   "name": "lorzen-siteops",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "^22.24.0 || ^24.24.0 || ^26.15.1"
   },
   "scripts": {
     "start": "node app.mjs",
@@ -20,17 +20,17 @@
     "capabilities": "node scripts/capability-matrix.mjs"
   },
   "dependencies": {
-    "@crawlee/basic": "^3.18.2",
-    "@crawlee/memory-storage": "^3.18.2",
+    "@crawlee/basic": "^3.18.4",
+    "@crawlee/memory-storage": "^3.18.3",
     "@fastify/rate-limit": "^10.2.2",
-    "@modelcontextprotocol/node": "^2.0.0",
-    "@modelcontextprotocol/server": "^2.0.0",
+    "@modelcontextprotocol/node": "^2.1.3",
+    "@modelcontextprotocol/server": "^2.6.0",
     "acme-client": "5.4.0",
-    "basic-ftp": "^6.2.1",
+    "basic-ftp": "^6.2.6",
     "cheerio": "^1.1.2",
-    "fastify": "^5.12.5",
-    "mysql2": "^3.15.0",
-    "nodemailer": "^10.0.10",
+    "fastify": "^5.12.10",
+    "mysql2": "^3.27.0",
+    "nodemailer": "^10.6.10",
     "php-parser": "^3.7.0",
     "saxes": "6.0.0",
     "ssh2-sftp-client": "^12.1.1",
@@ -40,13 +40,18 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@eslint/js": "^9.39.1",
-    "eslint": "^9.39.1",
-    "prettier": "^3.6.2"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "prettier": "3.9.9"
   },
   "license": "PolyForm-Noncommercial-1.0.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/derlorzen/siteOps.git"
+  },
+  "overrides": {
+    "parse5": "8.1.1",
+    "css-what": "8.1.0",
+    "minimatch": "11.0.21"
   }
 }

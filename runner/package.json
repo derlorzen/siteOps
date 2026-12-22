@@ -1,10 +1,10 @@
 {
   "name": "lorzen-siteops-browser-runner",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.19"
+    "node": "^22.24.0 || ^24.24.0 || ^26.15.1"
   },
   "scripts": {
     "start": "node server.mjs",
@@ -12,10 +12,10 @@
   },
   "dependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "fastify": "^5.12.5",
-    "lighthouse": "^13.6.0",
+    "fastify": "^5.12.10",
+    "lighthouse": "^13.9.1",
     "pixelmatch": "^7.1.0",
-    "playwright": "^1.55.0",
+    "playwright": "^1.66.1",
     "pngjs": "^7.0.0"
   }
 }
