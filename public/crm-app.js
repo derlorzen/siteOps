@@ -303,7 +303,7 @@
       (data.sites.length?data.sites.map(site=>'<a class="crm-360-site" href="/sites/'+encodeURIComponent(site.slug)+'"><span><strong>'+esc(site.name)+'</strong><small>'+esc(site.domain)+'</small><small>'+esc([({coolify:'Coolify',hostinger_git:'Hostinger Git',webspace:'Webspace'})[site.deployment_mode],site.deployment_status,site.cms_version?'LorzCMS '+site.cms_version:'',site.ssl_days!=null?'SSL · '+site.ssl_days+' Tage':'SSL offen',site.last_backup_at?'Backup · '+day(site.last_backup_at):'Kein Backup-Nachweis'].filter(Boolean).join(' · '))+'</small></span>'+
         badge(site.status?.label||'Status unbekannt',site.status?.tone==='positive'?'positive':site.status?.tone==='danger'?'danger':'')+'</a>').join(''):'<p class="crm-muted">Noch keine Websites im Projekt.</p>')+
       (activeIncidents.length?'<p>'+activeIncidents.length+' offene Störung(en). Details findest du in der Website-Überwachung.</p>':'')+
-      button('Websites verwalten','project-section','data-section="websites"','crm-btn-ghost')+'</section>';
+      button('Websites verwalten','project-section','data-section="websites"','crm-btn-ghost')+' <a class="crm-btn crm-btn-ghost" href="/billing/projects/'+encodeURIComponent(state.projectId)+'/share">Kundenansicht</a></section>';
   }
   function projectBillingPanel(id){
     const data=state.overview,entries=state.entries.filter(e=>e.project_id===id);

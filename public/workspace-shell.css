@@ -272,3 +272,12 @@ body.siteops-workspace .ops-main :is(a.hub-metric,a.hub-item,a.hub-stat):hover{c
 body.siteops-workspace .ops-main .hub-dashboard{font-family:var(--font-ui)}
 body.siteops-workspace .ops-main .hub-dashboard .hub-box{padding:18px 20px}
 @media(max-width:650px){body.siteops-workspace .ops-main .hub-dashboard .hub-box{padding:14px}}
+#setupSteps{scroll-margin-top:calc(var(--workspace-top) + 10px)}
+body.siteops-workspace #setupSteps button[aria-current]{background:var(--desk-soft)!important;color:var(--desk-blue)!important;border-color:var(--desk-blue)!important}
+body.siteops-workspace .ops-main #siteForm[hidden],body.siteops-workspace #siteForm [hidden]{display:none!important}
+@media(max-width:600px){#setupSteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#setupSteps button{font-size:13px;padding:8px 4px}}
+body.siteops-workspace .ops-main #siteForm .sticky-save{position:static}
+body.siteops-workspace #sharedProject{max-width:680px;margin:6vh auto;padding:clamp(16px,5vw,42px)}
+#reviewText{white-space:pre-wrap}
+#reviewDecisions button{background:var(--desk-blue);color:white;padding:12px 15px;border:none;border-radius:8px;margin:5px 0;cursor:pointer}
+#reviewDecisions button+button{background:var(--surface-subtle);color:var(--ink);border:1px solid var(--line)}

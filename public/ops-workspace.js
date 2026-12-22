@@ -294,3 +294,79 @@
  }
  document.addEventListener('click',event=>{if(event.target.closest('[data-reload]')&&!document.querySelector('[src*="product-workspace"]'))location.reload()});
 })();
+
+(() => {
+ const $=id=>document.getElementById(id),form=$('siteForm');
+ if(!form||!$('setupSteps'))return;
+ const [intro,web,git,test,monitor]=form.querySelectorAll(':scope > section.form-card');
+ const sections=[intro,web,git,test,monitor],positions=[1,2,2,3,4];
+ const project=$('chooseProject'),customer=$('chooseCustomer'),newName=$('createCustomerName'),projectName=$('createProjectName');
+ const submit=form.querySelector('button[type="submit"]'),mode=form.elements.namedItem('deploymentMode');
+ const active=()=>mode.value==='hostinger_git'?git:web;
+ const nav=$('setupSteps');
+ let step=1;
+ function show(n){
+   step=n;form.dataset.step=String(n);
+   sections.forEach((s,i)=>s.hidden=positions[i]!==n||(n===2&&s!==active()));
+   [...nav.children].forEach((a,i)=>i===n-1?a.setAttribute('aria-current','step'):a.removeAttribute('aria-current'));
+   $('stepBack').hidden=n===1;$('stepNext').hidden=n===4;submit.hidden=n!==4;
+   $('saveSiteStatus').textContent='';
+ }
+ function move(n){
+   if(n<1||n>4)return;
+   if(n>step){
+     for(const el of form.elements)if(el.closest('section')&&!el.closest('section').hidden&&!el.reportValidity())return;
+     if(n>step+1)n=step+1;
+   }
+   show(n);nav.scrollIntoView({block:'start'});nav.children[n-1].focus({preventScroll:true});
+ }
+ ['Projekt & Website','Hosting','Verbindung','Betrieb'].forEach((name,i)=>{
+    const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent=(i+1)+' · '+name;b.onclick=()=>move(i+1);nav.append(b);
+ });
+ form.addEventListener('invalid',e=>{const i=sections.indexOf(e.target.closest('section'));if(i>=0&&positions[i]!==step)show(positions[i])},true);
+ $('stepBack').onclick=()=>move(step-1);$('stepNext').onclick=()=>move(step+1);
+ mode.addEventListener('change',()=>show(step));show(1);
+ function fields(){
+   for(const [el,on] of [[customer,project.value==='new'],[newName,project.value==='new'&&customer.value==='new'],[projectName,project.value==='new']]){
+     el.parentElement.hidden=!on;el.disabled=!on;el.required=on;
+     if(el instanceof HTMLInputElement)el.pattern='.*\\S.*';
+   }
+ }
+ project.onchange=customer.onchange=fields;
+ async function api(url,body,method='POST'){
+   const r=await fetch(url,body?{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});
+   const x=await r.json();if(!r.ok)throw Error(x.message||'Anfrage fehlgeschlagen');return x;
+ }
+ Promise.all([api('/api/billing/projects'),api('/api/billing/customers')]).then(([projects,customers])=>{
+   for(const x of projects)project.add(new Option(x.customer_name+' / '+x.name,x.id));
+   for(const x of customers)customer.add(new Option(x.name,x.id));
+   const initial=new URLSearchParams(location.search).get('project_id');
+   if(!project.value&&projects.some(x=>x.id===initial))project.value=initial;
+   $('projectInfo').textContent='Neue Kunden und Projekte werden erst nach dem Speichern der Website angelegt.';fields();
+ }).catch(()=>{$('projectInfo').textContent='Kunden und Projekte konnten nicht geladen werden. Die Zuordnung ist später in der Website möglich.'});
+ window.finishSiteSetup=async(x,domain)=>{
+   const base='/sites/'+encodeURIComponent(x.slug),out=document.createElement('section');
+   out.className='hub-box';out.tabIndex=-1;
+   out.innerHTML='<h2>Website angelegt</h2><p role="status"></p><div class="hub-tabs"></div>';
+   form.after(out);out.focus();const status=out.querySelector('p');
+   function action(url,text){const a=document.createElement('a');a.href=url;a.textContent=text;out.lastChild.append(a)}
+   action('/hosting?domain='+encodeURIComponent(domain)+'#ssl','SSL prüfen und einrichten');
+   if($('chooseSearch').value==='yes')action(base+'/search-console','Search Console verbinden');
+   action(base,'Website öffnen');
+   status.textContent='Die Überwachung verwendet HTTPS. Prüfe das Zertifikat beim zuständigen Hoster.';
+   if(project.value==='none')return;
+   let cid=customer.value,pid=project.value;
+   try{
+     if(pid==='new'){
+       if(cid==='new')cid=(await api('/api/billing/customers',{name:newName.value.trim()})).id;
+       pid=(await api('/api/billing/projects',{customer_id:cid,name:projectName.value.trim()})).id;
+     }
+     await api('/api/sites/'+encodeURIComponent(x.id)+'/project',{project_id:pid},'PUT');
+     action('/billing/projects/'+encodeURIComponent(pid),'Zum Projekt');
+     status.textContent='Projekt zugeordnet. '+status.textContent;
+   }catch(error){
+     status.textContent='Die Website ist gespeichert. Zuordnung offen. '+error.message+' Prüfe vorhandene Kunden und Projekte und ergänze die Zuordnung in der Website.';
+     action('/billing','Zuordnung prüfen');
+   }
+ };
+})();

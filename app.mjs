@@ -1,3 +1,4 @@
+import { registerProjectReview } from './lib/project-review.mjs';
 import { readIncident, renderIncident } from './lib/incident-view.mjs';
 import { alertTitle } from './lib/monitor-diagnosis.mjs';
 import { configuredApprovalMode, mcpOperatingInstructions } from './lib/approval-mode.mjs';
@@ -7128,11 +7129,17 @@ function setupPage() {
   return page(
     'Website hinzufügen',
     `
-    <header><div><h1>Website hinzufügen</h1><p>Lege zuerst fest, was für eine Website es ist und wie sie deployed wird. SiteOps behandelt einen Hostinger-Git-Deploy anders als einen klassischen FTP-/SFTP-Webspace.</p></div></header>
-    <form id="siteForm" class="config-form" data-unsaved-guard>
+    <header><div><h1>Website hinzufügen</h1><p>Verbinde einen Webspace oder ein Git-Repository und lege fest, wie die Website überwacht wird.</p></div><a class="btn ghost" href="/coolify">Anwendung über Coolify</a></header>
+    <nav id="setupSteps" class="hub-tabs" aria-label="Einrichtung"></nav>
+        <form id="siteForm" class="config-form" data-unsaved-guard>
       <section class="form-card">
         <div class="sectionhead"><div><span class="eyebrow">1 · Zuordnung</span><h2>Website & Deployment</h2></div></div>
         <div class="formgrid">
+          <label class="span2">Kunde und Projekt<select id="chooseProject" required><option value="">Bitte auswählen</option><option value="none">Eigenständige Website</option><option value="new">Neues Projekt anlegen</option></select><small id="projectInfo" role="status">Projekte werden geladen …</small></label>
+          <label hidden>Kunde<select id="chooseCustomer" disabled><option value="">Bitte auswählen</option><option value="new">Neuer Kunde</option></select></label>
+          <label hidden>Kundenname<input id="createCustomerName" maxlength="255" disabled></label>
+          <label hidden>Projektname<input id="createProjectName" maxlength="255" disabled></label>
+
           <label>Anzeigename <small>Nur für SiteOps, z. B. „Dagos Shop“ oder „HSG Angeln“.</small><input name="name" required placeholder="Dagos Shop"></label>
           <label>Domain <small>Ohne https:// und ohne Pfad.</small><input name="domain" required placeholder="dagos.shop"></label>
           <label>Slug <small>Interne kurze Kennung. Wird aus der Domain vorgeschlagen.</small><input name="slug" required pattern="[a-z0-9-]+" placeholder="dagos-shop"></label>
@@ -7199,11 +7206,12 @@ function setupPage() {
           <label class="check standalone"><input name="monitorEnabled" type="checkbox" checked> Erreichbarkeit überwachen</label>
           <label>Prüfintervall <div class="inputsuffix"><input name="monitorIntervalSeconds" type="number" min="30" max="86400" value="${cfg.defaultMonitorIntervalSeconds}"><span>Sek.</span></div></label>
           <label>Fehler bis Alarm<input name="monitorFailureThreshold" type="number" min="1" max="20" value="${cfg.defaultMonitorFailureThreshold}"></label>
+          <label>Google Search Console<select id="chooseSearch" required><option value="">Bitte auswählen</option><option value="yes">Im Anschluss einrichten</option><option value="no">Überspringen</option></select></label>
           <label>SSL-Warnung <div class="inputsuffix"><input name="sslWarnDays" type="number" min="1" max="365" value="${cfg.defaultSslWarnDays}"><span>Tage</span></div></label>
         </div>
       </section>
 
-      <div class="sticky-save"><button type="submit">Website anlegen</button><span id="saveSiteStatus"></span></div>
+      <div class="sticky-save"><button type="button" class="ghost" id="stepBack">Zurück</button><button type="button" id="stepNext">Weiter</button><button type="submit">Website anlegen</button><span id="saveSiteStatus" role="status"></span></div>
     </form>
     <script>
     const form=document.getElementById('siteForm');
@@ -7390,18 +7398,22 @@ function setupPage() {
 
     form.addEventListener('submit',async e=>{
       e.preventDefault();
-      saveSiteStatusEl.textContent='Lege Website an…';
+      if(form.dataset.step!=='4'){document.getElementById('stepNext').click();return}
+      if(form.dataset.saving)return;
+      form.dataset.saving='1';
+      saveSiteStatusEl.textContent='Lege Website an …';
       try{
-        const r=await fetch('/api/sites',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data())});
+        const payload=data();
+        const r=await fetch('/api/sites',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
         const x=await r.json();
-        if(!r.ok){
-          saveSiteStatusEl.textContent='Fehler: '+(x.message||x.error||JSON.stringify(x));
-          return;
-        }
-        document.dispatchEvent(new CustomEvent('siteops:form-saved',{detail:'siteForm'}));location.href='/sites/'+encodeURIComponent(x.slug);
+        if(!r.ok)throw Error(x.message||x.error||'Anlegen fehlgeschlagen');
+        document.dispatchEvent(new CustomEvent('siteops:form-saved',{detail:'siteForm'}));
+        form.hidden=true;
+        document.getElementById('setupSteps').hidden=true;
+        await window.finishSiteSetup(x,payload.domain);
       }catch(error){
         saveSiteStatusEl.textContent='Fehler: '+String(error?.message||error);
-      }
+      }finally{if(!form.hidden)delete form.dataset.saving}
     });
     </script>`
   );
@@ -8024,6 +8036,9 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
       .header('Cache-Control', 'no-store')
       .send(await readFile(new URL('./public/ops-workspace.js', import.meta.url), 'utf8'))
   );
+  app.get('/assets/project-review.js', async (_r, reply) =>
+    reply.type('text/javascript').send(await readFile(new URL('./public/project-review.js', import.meta.url), 'utf8'))
+  );
   app.get('/assets/website-rows.js', async (_r, reply) =>
     reply.type('text/javascript').send(await readFile(new URL('./public/website-rows.js', import.meta.url), 'utf8'))
   );
@@ -8175,6 +8190,8 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
       path === '/ready' ||
       path.startsWith('/assets/') ||
       oauthPublic ||
+      (path === '/project-review' && req.method === 'GET') ||
+      (path === '/project-review/read' && req.method === 'POST') ||
       path === '/login' ||
       path === '/impressum' ||
       path === '/datenschutz' ||
@@ -8675,6 +8692,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
   registerThemeRoutes(app, themeService, () => new URL(cfg.publicBaseUrl).origin);
   registerWorkspaceSearchRoutes(app, workspaceSearch);
   registerProjectOverviewRoutes(app, projectOverview);
+  registerProjectReview(app, { db, overview: projectOverview, encrypt, decrypt, page });
   registerWorkspaceActivityRoutes(app, workspaceActivity);
   app.get('/api/settings', async () => publicSettings());
   app.get('/api/mail-archive', async (req, reply) => {

@@ -42,7 +42,7 @@ test(
     const link = page.getByRole('navigation', { name: 'SiteOps-Navigation' }).locator('a[href="/youtube"]');
     assert.equal(await link.getAttribute('href'), '/youtube');
     assert.equal(await link.getAttribute('aria-current'), null);
-    await page.getByRole('navigation', { name: 'SiteOps-Navigation' }).getByText('Inhalte', { exact: true }).click();
+    assert.equal(await link.isVisible(), true);
     await link.click();
     await page.addScriptTag({ content: script });
     assert.equal(await link.getAttribute('aria-current'), 'page');

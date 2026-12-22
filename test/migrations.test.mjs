@@ -349,6 +349,54 @@ test('migrate() applies every migration file and is idempotent on re-run', { ski
       assert.equal(websites[0].coolify_application_uuid, 'application-one');
       assert.ok(websites[0].last_deployed_at);
       const [links] = await db.query('SELECT project_id FROM project_sites WHERE site_id=?', [websites[0].id]);
+
+      const { createWorkspaceOverview } = await import('../lib/workspace-overview.mjs');
+      const { createProjectOverview } = await import('../lib/project-overview.mjs');
+      const { collectJobs, registerOperationsHub } = await import('../lib/operations-hub.mjs');
+      const { registerProjectReview } = await import('../lib/project-review.mjs');
+      const { default: Fastify } = await import('fastify');
+      const portfolio = await createWorkspaceOverview({ db }).portfolio({
+        project_id: ensuredProject.id,
+        query: websites[0].domain,
+        sort: 'status'
+      });
+      assert.equal(portfolio.items[0].id, websites[0].id);
+      assert.deepEqual((await collectJobs(db)).missing, []);
+      const server = Fastify();
+      t.after(() => server.close());
+      const overview = createProjectOverview(db),
+        page = (_, html) => html;
+      registerOperationsHub(server, {
+        db,
+        page,
+        browserRunnerTest: async () => null,
+        coolify: { listConnections: async () => [] }
+      });
+      registerProjectReview(server, { db, page, overview, encrypt: JSON.stringify, decrypt: JSON.parse });
+      for (const path of ['/jobs', '/backups', '/incidents', '/infrastructure', '/analysis']) {
+        const res = await server.inject(path);
+        assert.equal(res.statusCode, 200);
+        assert.doesNotMatch(res.body, /Datenquelle prüfen/);
+      }
+      const url = '/billing/projects/' + ensuredProject.id + '/share',
+        key = 's-' + websites[0].id;
+      const send = async body => (await server.inject({ method: 'POST', url, payload: body })).json();
+      const { content } = await send({ keys: [key] });
+      assert.ok(content.includes(websites[0].domain));
+      const { token } = await send({ keys: [key], preview: content });
+      const read = (response, secret = token) =>
+        server.inject({
+          method: 'POST',
+          url: '/project-review/read',
+          headers: { 'x-project-review': secret },
+          payload: { response }
+        });
+      assert.equal((await read(undefined, 'a'.repeat(43))).statusCode, 404);
+      assert.equal((await read()).json().content, content);
+      assert.equal((await read('approved')).json().response, 'Freigegeben');
+      assert.equal((await read('changes')).json().response, 'Freigegeben');
+      await server.inject({ method: 'DELETE', url });
+      assert.equal((await read()).statusCode, 404);
       assert.equal(links[0].project_id, ensuredProject.id);
       assert.equal((await deploymentService.plan(input)).id, installation.id);
       await deploymentService.execute(approval);
