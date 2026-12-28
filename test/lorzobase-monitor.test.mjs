@@ -89,6 +89,10 @@ test('alerts are sent once, repeated for outages, retried after failures and clo
   // Recovery still undelivered: kept, without a second event.
   const again = reconcile(new Map(), [r.save[0]], T + 2 * HOUR);
   assert.deepEqual([again.events.length, again.notices.length, again.save.length], [0, 1, 1]);
+  // Back before the recovery was delivered: a new incident, even if the old one used up its alarms.
+  const back = reconcile(active, [{ ...r.save[0], alert_count: 3, attempt_ms: T + HOUR }], T + HOUR + MINUTE);
+  assert.deepEqual([back.notices.length, back.events.length, back.save[0].alert_count], [1, 1, 0]);
+  assert.equal(back.save[0].opened_ms, T + HOUR + MINUTE);
   // Never announced: close silently.
   assert.deepEqual(reconcile(new Map(), [failed], T + HOUR).remove, ['outage']);
 
@@ -96,6 +100,10 @@ test('alerts are sent once, repeated for outages, retried after failures and clo
   const known = { ...reconcile(update('0.7.3'), [], T).save[0], notified_ms: T, alert_count: 1 };
   assert.equal(reconcile(update('0.7.3'), [known], T + 99 * HOUR).notices.length, 0);
   assert.equal(reconcile(update('0.7.4'), [known], T + 99 * HOUR).notices.length, 1);
+  // Partial upgrade towards the same release: nothing new to announce, but the text follows.
+  const partial = reconcile(new Map([['update', '0.7.2 → 0.7.3']]), [known], T + HOUR);
+  assert.deepEqual([partial.notices.length, partial.events.length], [0, 0]);
+  assert.equal(partial.save[0].detail, '0.7.2 → 0.7.3');
   assert.deepEqual(reconcile(new Map(), [known], T).remove, ['update']);
   assert.deepEqual(kinds(conditions(item, run(['healthy']), '0.7.3', T)), ['update']);
 });
