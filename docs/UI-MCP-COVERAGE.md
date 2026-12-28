@@ -2,7 +2,7 @@
 
 Automatisch aus den tatsächlichen Fastify-Routen, der zentralen MCP-Registrierung und den ausdrücklich geprüften Ausnahmen in `lib/ui-capabilities.json` erzeugt. Neu erzeugen: `npm run capabilities`. Neue oder entfernte API-Routen sowie nicht existierende MCP-Tools lassen den Abdeckungstest fehlschlagen.
 
-Bestand: 322 API-Funktionen, 272 MCP-Tools, 62 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
+Bestand: 326 API-Funktionen, 272 MCP-Tools, 66 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
 
 Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Einstieg und Service benennen ihren Arbeitskontext. Bei zusammengesetzten Abläufen können mehrere Tool-Aufrufe erforderlich sein. Einzelne Credential- und Binärtransferwege bleiben bewusst im Dashboard.
 
@@ -147,8 +147,12 @@ Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Ein
 | lorzcms | /mcp-info | Dashboard-Administration | POST /api/lorzcms/releases | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Neue ausführbare Releasearchive werden nur nach manueller Artefaktprüfung im Dashboard registriert. MCP installiert und aktualisiert bereits bekannte Releases. |
 | lorzobase | /lorzobase | Dashboard-Administration | POST /api/lorzobase/:id/connect | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Das MCP-Token wird ausschließlich in einer angemeldeten Sitzung hinterlegt. |
 | lorzobase | /lorzobase | Dashboard-Administration | POST /api/lorzobase/:id/execute | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Ausführung erfordert die sitzungsgebundene Vorschau und Bestätigung. |
+| lorzobase | /lorzobase | Dashboard-Administration | GET /api/lorzobase/:id/history | – | Lesen | Dashboard-Entscheidung | Begründete Ausnahme | Verlauf der privaten Instanzüberwachung. |
 | lorzobase | /lorzobase | Dashboard-Administration | POST /api/lorzobase/:id/prepare | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Vorschau und Freigabe sind an die aktuelle Sitzung gebunden. |
+| lorzobase | /lorzobase | Dashboard-Administration | DELETE /api/lorzobase/:id | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Entfernt nur den SiteOps-Eintrag samt Token in einer angemeldeten Sitzung. |
+| lorzobase | /lorzobase | Dashboard-Administration | PUT /api/lorzobase/:id | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Das Ziel eines MCP-Tokens wird ausschließlich in einer angemeldeten Sitzung festgelegt. |
 | lorzobase | /lorzobase | Dashboard-Administration | GET /api/lorzobase | – | Lesen | Dashboard-Entscheidung | Begründete Ausnahme | Instanzübersicht und Betriebsdaten der privaten LorzoBase-Konfiguration. |
+| lorzobase | /lorzobase | Dashboard-Administration | POST /api/lorzobase | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Das Ziel eines MCP-Tokens wird ausschließlich in einer angemeldeten Sitzung festgelegt. |
 | mcp | /mcp-info | audit.list | GET /api/audit-log | audit_log_list | Lesen | Keine zusätzliche | Zugeordnet |  |
 | mcp | /mcp-info | Dashboard-Administration | POST /api/mcp/approvals/:id/approve | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Persönliche Freigabegrenze: Ein KI-Agent darf seine eigenen kritischen Aktionen nicht freigeben. |
 | mcp | /mcp-info | mcp.approvalStatus | GET /api/mcp/approvals | action_status | Lesen | Keine zusätzliche | Zugeordnet | Das Dashboard listet offene Freigaben für die persönliche Prüfung. MCP kann mit action_status ausschließlich den Zustand eigener, bereits bekannter Freigaben abfragen. |

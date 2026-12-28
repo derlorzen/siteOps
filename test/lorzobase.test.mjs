@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
-import { createFleet, parseInventory, registerLorzoBase, compareVersions, resourceInfo } from '../lib/lorzobase.mjs';
+import { createFleet, registerLorzoBase, resourceInfo } from '../lib/lorzobase.mjs';
+import { parseForm, parseInventory, parseResource } from '../lib/lorzobase-inventory.mjs';
+import { compareVersions } from '../lib/lorzobase-release.mjs';
 import { needsHttpApproval } from '../lib/http-action-guard.mjs';
 
 const base = 'https://panel.example.org';
@@ -16,7 +18,24 @@ const inventory = JSON.stringify(
 const [first, second, third] = parseInventory(inventory);
 const backupId = 'da6ca29a-9e90-470d-b0da-6bbfa969950e';
 const token = 'lorz_mcp_testing_only_do_not_use';
-function fixture() {
+// In-memory inventory. The SQL behind it runs against real MySQL in lorzobase-mysql.mjs.
+function memoryStore(raw) {
+  let items = parseInventory(raw);
+  return {
+    configError: false,
+    list: async () => items,
+    add: async item => items.push(item),
+    update: async (id, form) => {
+      items = items.map(i => (i.id === id ? { ...i, ...form } : i));
+    },
+    remove: async id => {
+      items = items.filter(i => i.id !== id);
+    },
+    resetMonitoring: async () => {},
+    recheckBackups: async () => {}
+  };
+}
+function fixture(raw = inventory) {
   const calls = [];
   const data = {
     status: 'running:healthy',
@@ -36,12 +55,15 @@ function fixture() {
     size: 300
   };
   const options = {
-    inventory,
+    store: memoryStore(raw),
+    release: async () => '0.10.0',
     db: {
       query: async (sql, params) =>
         sql.includes('app_settings')
           ? [[{ setting_value: stored.get(params[0]) }]]
-          : [[{ base_url: base, encrypted_token: 'hiddenvalue' }]]
+          : sql.includes('coolify_connections')
+            ? [[{ base_url: base, encrypted_token: 'hiddenvalue' }]]
+            : [[]]
     },
     decrypt: x => x,
     storeSetting: async (key, val, opts) => {
@@ -51,6 +73,8 @@ function fixture() {
     makeClient: () => ({
       application: get,
       service: get,
+      applications: async () => [{ uuid: 'found1', name: 'lorzobase-next' }],
+      services: async () => [],
       startApplication: async id => {
         calls.push(['deploy', id]);
         return { deployment_uuid: 'test' };
@@ -58,7 +82,6 @@ function fixture() {
     }),
     http: async (url, opts) => {
       calls.push([url, opts]);
-      if (url.includes('githubusercontent')) return { status: 200, body: '{"version":"0.10.0"}' };
       if (url.endsWith('/health/ready')) {
         assert.equal(opts.headers, undefined);
         if (url.includes('race.')) throw Error('hiddenvalue');
@@ -87,7 +110,15 @@ function fixture() {
     }
   };
   const fleet = createFleet(options);
-  return { fleet, options, calls, data, backup, connect: () => fleet.connect(first.id, { host: first.api, token }) };
+  return {
+    fleet,
+    options,
+    calls,
+    data,
+    backup,
+    stored,
+    connect: () => fleet.connect(first.id, { host: first.api, token })
+  };
 }
 test('private inventory, explicit API, unique identities and strict URLs', () => {
   assert.equal(parseInventory(Buffer.from(inventory).toString('base64url')).length, 4);
@@ -110,7 +141,7 @@ test('four independent probes, internal stack, failed probe and redaction', asyn
   assert.equal(a.items[1].postgres, '17');
   assert.equal(a.items[2].status, 'error');
   assert.equal(a.items[3].kind, 'service');
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 3);
   assert.doesNotMatch(JSON.stringify(a), /hiddenvalue|PASSWORD|sha256/);
 });
 test('MCP token bound to the exact instance and never returned', async () => {
@@ -167,7 +198,46 @@ test('dashboard routes, assets, session guard and inventory failures', async t =
     (await app.inject({ method: 'POST', url: '/api/lorzobase/' + first.id + '/connect', payload: {} })).statusCode,
     403
   );
-  const a = await createFleet({ ...options, inventory: 'bad' }).overview();
-  assert.equal(a.configError, true);
-  assert.equal(a.items.length, 0);
+  for (const [method, url] of [
+    ['POST', '/api/lorzobase'],
+    ['PUT', '/api/lorzobase/' + first.id],
+    ['DELETE', '/api/lorzobase/' + first.id]
+  ])
+    assert.equal((await app.inject({ method, url, payload: {} })).statusCode, 403);
+  assert.equal((await app.inject({ url: '/api/lorzobase/unknown/history' })).statusCode, 404);
+});
+test('instances are managed at runtime and a changed address never inherits the token', async () => {
+  const { fleet, stored, connect } = fixture();
+  const resource = base + '/project/demo/environment/prod/service/extra';
+  const form = { name: 'Extra', api: 'https://extra.example.org' };
+  await assert.rejects(fleet.create(null, { ...form, resource: resource.replace('panel', 'other') }), /Verbindung/);
+  await assert.rejects(fleet.create(null, { ...form, resource, api: first.api }), /gehört bereits/);
+  await assert.rejects(fleet.create(null, { ...form, resource, api: 'http://extra.example.org' }), /HTTPS/);
+  await assert.rejects(fleet.create(null, { ...form, resource: 'kein Link' }), /Ungültige Adresse/);
+  const { id } = await fleet.create(null, { ...form, resource });
+  let a = await fleet.overview();
+  assert.equal(a.items.length, 5);
+  assert.equal(a.items.at(-1).backupMaxHours, 36);
+  assert.deepEqual(
+    a.candidates.map(c => c.name),
+    ['lorzobase-next']
+  );
+  await fleet.create(null, { name: 'Next', candidate: a.candidates[0].id });
+  a = await fleet.overview();
+  assert.equal(a.items.at(-1).kind, 'application');
+  assert.equal(a.candidates.length, 0);
+
+  await connect();
+  assert.equal([...stored.values()].filter(Boolean).length, 1);
+  const same = await fleet.update(first.id, { name: 'Team 2', api: first.api });
+  assert.equal(same.tokenRemoved, false);
+  assert.equal([...stored.values()].filter(Boolean).length, 1);
+  const moved = await fleet.update(first.id, { name: 'Team 2', api: 'https://moved.example.org' });
+  assert.equal(moved.tokenRemoved, true);
+  assert.equal([...stored.values()].filter(Boolean).length, 0);
+  assert.equal((await fleet.overview()).items[0].connected, false);
+  await fleet.remove(id);
+  await assert.rejects(fleet.remove(id), /Unbekannte Instanz/);
+  assert.throws(() => parseForm({ name: 'x', backupMaxHours: 9999 }), /backupMaxHours/);
+  assert.throws(() => parseResource(resource + '?x=1'));
 });

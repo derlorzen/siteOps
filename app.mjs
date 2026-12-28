@@ -8439,7 +8439,20 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
   }
   registerCoolifyDeploymentRoutes(app, coolifyDeployer);
   registerOperationsHub(app, { db, page, browserRunnerTest, coolify: coolifyService });
-  registerLorzoBase(app, { db, decrypt, storeSetting, page });
+  const lorzoBase = registerLorzoBase(app, {
+    db,
+    decrypt,
+    storeSetting,
+    page,
+    sendAlert,
+    alertsConfigured: () => cfg.webhook || (cfg.alertEmail && cfg.smtpHost),
+    maxAlerts: () => cfg.maxIncidentAlerts,
+    publicUrl: () => cfg.publicBaseUrl
+  });
+  if (databaseReady) {
+    const stopLorzoBase = lorzoBase.monitor.start();
+    app.addHook('onClose', async () => stopLorzoBase());
+  }
   registerToolsRoutes(app, { db, page, publicBaseUrl: () => cfg.publicBaseUrl, service: toolsService });
   registerCalendarBridgeRoutes(app, { service: calendarBridge, page, publicBaseUrl: () => cfg.publicBaseUrl });
   if (databaseReady) {
