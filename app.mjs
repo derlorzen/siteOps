@@ -204,6 +204,21 @@ const db = mysql.createPool(
     charset: 'utf8mb4'
   }
 );
+// Background workers keep one connection for their advisory lock while they query. Taken from
+// the pool above, a few of them starting together would hold every connection and wait for one
+// more forever. Lock holders therefore only ever wait for each other here, never for queries.
+const locks = mysql.createPool({
+  ...(cfg.databaseUrl
+    ? { uri: cfg.databaseUrl }
+    : { host: cfg.dbHost, port: cfg.dbPort, user: cfg.dbUser, password: cfg.dbPassword, database: cfg.dbName }),
+  connectionLimit: 8,
+  charset: 'utf8mb4'
+});
+const endPool = db.end.bind(db);
+db.end = async () => {
+  await locks.end();
+  await endPool();
+};
 const jsonFields = new Set([
   'exclude_patterns',
   'changes',
@@ -311,6 +326,7 @@ async function umamiTrackingSet({ site: siteRef, enabled, privacyPath }) {
 const cmsController = createCmsController({
   q,
   db,
+  locks,
   getSite,
   createSite,
   listSites,
@@ -387,11 +403,11 @@ async function archiveIssuedInvoice(snapshot, pdf) {
 const billingController = createBillingController({ db, archive: archiveIssuedInvoice });
 const siteProjectService = createSiteProjectService(db);
 const connectionProfiles = createConnectionProfiles({ db, encrypt, decrypt });
-const coolifyService = createCoolifyService({ db, encrypt, decrypt });
+const coolifyService = createCoolifyService({ db, locks, encrypt, decrypt });
 const allInklService = createAllInklService({ db, encrypt, decrypt, profiles: connectionProfiles, connectSite });
 const siteDeletion = createSiteDeletion({ db, getSite, listSites, connectSite, allInklService });
 const coolifyDeployer = coolifyService.deploymentManager({ allInklService, registerWebsite: registerCoolifyWebsite });
-const sslService = createAllInklSslService({ db, encrypt, decrypt, allInklService, connectSite });
+const sslService = createAllInklSslService({ db, locks, encrypt, decrypt, allInklService, connectSite });
 const websiteFactory = createWebsiteFactory({
   allInklService,
   cmsController,
@@ -8441,6 +8457,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
   registerOperationsHub(app, { db, page, browserRunnerTest, coolify: coolifyService });
   const lorzoBase = registerLorzoBase(app, {
     db,
+    locks,
     decrypt,
     storeSetting,
     page,

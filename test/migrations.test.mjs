@@ -34,7 +34,8 @@ test('migrate() applies every migration file and is idempotent on re-run', { ski
   await checkBillingDraftsMysql(db);
   const { checkProjectDeletionMysql } = await import('./project-deletion-mysql.mjs');
   await checkProjectDeletionMysql(db);
-  const { checkLorzoBaseMysql } = await import('./lorzobase-mysql.mjs');
+  const { checkLorzoBaseMysql, checkWorkerLocks } = await import('./lorzobase-mysql.mjs');
+  await checkWorkerLocks();
   await checkLorzoBaseMysql(db);
 
   // Serialize this check with migrations and other database fixtures. It exercises

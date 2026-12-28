@@ -1,5 +1,9 @@
 // Called by migrations.test.mjs: inventory and background monitoring against real MySQL.
 import assert from 'node:assert/strict';
+import mysql from 'mysql2/promise';
+import { createAllInklSslService } from '../lib/allinkl-ssl.mjs';
+import { createCoolifyService } from '../lib/coolify.mjs';
+import { createCmsController } from '../lib/lorzcms.mjs';
 import { createFleet } from '../lib/lorzobase.mjs';
 import { createInventory } from '../lib/lorzobase-inventory.mjs';
 import { createLorzoBaseMonitor } from '../lib/lorzobase-monitor.mjs';
@@ -7,6 +11,47 @@ import { createLorzoBaseMonitor } from '../lib/lorzobase-monitor.mjs';
 const MINUTE = 60000,
   HOUR = 3600000;
 const setting = 'lorzobase_inventory_imported';
+
+// All lock holders at once with a single query connection. A worker that takes its lock from
+// the query pool can never finish here. This took SiteOps down after the 2.2.0 release.
+export async function checkWorkerLocks() {
+  const config = process.env.DATABASE_URL
+    ? { uri: process.env.DATABASE_URL }
+    : {
+        host: process.env.DB_HOST,
+        port: Number(process.env.DB_PORT || 3306),
+        user: process.env.DB_USER,
+        password: process.env.DB_PASSWORD,
+        database: process.env.DB_NAME
+      };
+  const db = mysql.createPool({ ...config, connectionLimit: 1 });
+  const locks = mysql.createPool({ ...config, connectionLimit: 8 });
+  const q = async (sql, params) => {
+    const [rows] = await db.query(sql, params);
+    return { rows: Array.isArray(rows) ? rows : [], meta: rows };
+  };
+  const shared = { db, locks, q, encrypt: x => x, decrypt: x => x };
+  const ssl = createAllInklSslService({ ...shared, allInklService: {} });
+  const fleet = createFleet({ ...shared, storeSetting: async () => {}, inventory: '', release: async () => null });
+  let timer;
+  try {
+    const work = Promise.all([
+      fleet.monitor.tick(),
+      createCoolifyService(shared).tick(),
+      createCmsController(shared).tick(),
+      ...['a', 'b', 'c', 'd', 'e', 'f'].map(name => ssl.issue(name + '.example.org').catch(() => {}))
+    ]);
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Hintergrundprozesse blockieren sich gegenseitig')), 8000);
+    });
+    await Promise.race([work, timeout]);
+    await db.query('SELECT 1');
+  } finally {
+    clearTimeout(timer);
+    db.pool.end(() => {});
+    locks.pool.end(() => {});
+  }
+}
 
 export async function checkLorzoBaseMysql(db) {
   const base = 'https://panel.example.org/project/demo/environment/prod/';
