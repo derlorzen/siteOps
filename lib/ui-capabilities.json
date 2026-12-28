@@ -1080,6 +1080,30 @@
     "reason": "Instanzübersicht und Betriebsdaten der privaten LorzoBase-Konfiguration.",
     "ui": "/lorzobase"
   },
+  "GET /api/lorzobase/:id/history": {
+    "tools": [],
+    "status": "ui_only",
+    "reason": "Verlauf der privaten Instanzüberwachung.",
+    "ui": "/lorzobase"
+  },
+  "POST /api/lorzobase": {
+    "tools": [],
+    "status": "ui_only",
+    "reason": "Das Ziel eines MCP-Tokens wird ausschließlich in einer angemeldeten Sitzung festgelegt.",
+    "ui": "/lorzobase"
+  },
+  "PUT /api/lorzobase/:id": {
+    "tools": [],
+    "status": "ui_only",
+    "reason": "Das Ziel eines MCP-Tokens wird ausschließlich in einer angemeldeten Sitzung festgelegt.",
+    "ui": "/lorzobase"
+  },
+  "DELETE /api/lorzobase/:id": {
+    "tools": [],
+    "status": "ui_only",
+    "reason": "Entfernt nur den SiteOps-Eintrag samt Token in einer angemeldeten Sitzung.",
+    "ui": "/lorzobase"
+  },
   "POST /api/lorzobase/:id/connect": {
     "tools": [],
     "status": "ui_only",

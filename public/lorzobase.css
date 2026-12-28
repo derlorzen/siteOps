@@ -185,7 +185,8 @@
 #lb dialog [role='alert'] {
   color: var(--danger);
 }
-#lb .lb-warn {
+#lb .lb-warn,
+#lb p.lb-warn {
   color: var(--warning);
   font-weight: 600;
 }
@@ -210,6 +211,24 @@
 #lb .lb-back {
   padding: 10px 0;
   border-top: 1px solid var(--line);
+}
+#lb-hint:not(:empty) {
+  margin-bottom: 12px;
+}
+#lb-candidates:not(:empty) {
+  margin-top: 28px;
+}
+#lb-candidates h2 {
+  font-size: 18px;
+}
+#lb dialog .lb-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#lb dialog .lb-check input {
+  width: auto;
+  margin: 0;
 }
 #lb .lb-foot {
   margin: 16px 0;
