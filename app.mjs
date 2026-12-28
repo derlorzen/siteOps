@@ -42,6 +42,7 @@ import { registerGoogleReconnectRoutes } from './lib/google-reconnect.mjs';
 import { createThemeService, registerThemeRoutes } from './lib/siteops-theme.mjs';
 import { createWorkspaceSearch, registerWorkspaceSearchRoutes } from './lib/workspace-search.mjs';
 import { createConnectionProfiles, registerConnectionProfileRoutes } from './lib/connection-profiles.mjs';
+import { databaseOptions } from './lib/database-options.mjs';
 import { createAllInklSslService, allinklSslRequestSchema } from './lib/allinkl-ssl.mjs';
 import { createAllInklService, allinklProvisionSchema, allinklDnsRecordSchema } from './lib/allinkl.mjs';
 import { createCoolifyService, coolifySupabaseSchema } from './lib/coolify.mjs';
@@ -137,6 +138,7 @@ const cfg = {
   port: Number(env('PORT', '3000')),
   host: env('HOST', '0.0.0.0'),
   databaseUrl: process.env.DATABASE_URL || '',
+  dbPublicKeyRetrieval: env('DB_ALLOW_PUBLIC_KEY_RETRIEVAL', ''),
   dbHost: env('DB_HOST', 'localhost'),
   dbPort: Number(env('DB_PORT', '3306')),
   dbUser: process.env.DB_USER || '',
@@ -193,27 +195,12 @@ const cfg = {
   umamiPassword: process.env.UMAMI_PASSWORD || ''
 };
 const buildInfo = await resolveBuildInfo();
-const db = mysql.createPool(
-  cfg.databaseUrl || {
-    host: cfg.dbHost,
-    port: cfg.dbPort,
-    user: cfg.dbUser,
-    password: cfg.dbPassword,
-    database: cfg.dbName,
-    connectionLimit: 5,
-    charset: 'utf8mb4'
-  }
-);
+const databaseConfig = databaseOptions(cfg);
+const db = mysql.createPool({ ...databaseConfig, connectionLimit: 5 });
 // Background workers keep one connection for their advisory lock while they query. Taken from
 // the pool above, a few of them starting together would hold every connection and wait for one
 // more forever. Lock holders therefore only ever wait for each other here, never for queries.
-const locks = mysql.createPool({
-  ...(cfg.databaseUrl
-    ? { uri: cfg.databaseUrl }
-    : { host: cfg.dbHost, port: cfg.dbPort, user: cfg.dbUser, password: cfg.dbPassword, database: cfg.dbName }),
-  connectionLimit: 8,
-  charset: 'utf8mb4'
-});
+const locks = mysql.createPool({ ...databaseConfig, connectionLimit: 8 });
 const endPool = db.end.bind(db);
 db.end = async () => {
   await locks.end();

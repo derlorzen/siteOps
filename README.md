@@ -428,6 +428,10 @@ DATABASE_URL=mysql://USER:PASSWORD@HOST:3306/DATABASE
 
 If `DATABASE_URL` is present, it takes precedence over the separate `DB_*` variables.
 
+After a MySQL 8 restart the first login needs the server's RSA key. SiteOps fetches it automatically
+when the database host is a container name, `localhost` or a private address. For any other host prefer
+TLS in `DATABASE_URL`; `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true` or `false` overrides the default.
+
 ### Important: `.env` is not loaded automatically
 
 SiteOps intentionally reads environment variables from the process environment and does not include a dotenv loader.
