@@ -5604,6 +5604,15 @@ function mcpServer(principal) {
     async input => toolText(await sslService.enqueue(input))
   );
   registerTool(
+    'allinkl_ssl_remove',
+    {
+      description:
+        'Remove one subdomain from the SiteOps SSL management, e.g. after it was deleted at ALL-INKL. Stops automatic renewal and deletes the stored keys. DNS, the website and a certificate already installed at ALL-INKL are not changed. Only call when the user explicitly asks to remove this entry.',
+      inputSchema: z.object({ hostname: z.string().min(4).max(253) })
+    },
+    async ({ hostname }) => toolText(await sslService.remove(hostname))
+  );
+  registerTool(
     'coolify_connections',
     {
       description:
@@ -8577,6 +8586,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
   app.get('/api/hosting/allinkl/ssl', () => sslService.list());
   app.get('/api/hosting/allinkl/ssl/:hostname', req => sslService.status(req.params.hostname));
   app.post('/api/hosting/allinkl/ssl', req => sslService.enqueue(req.body));
+  app.delete('/api/hosting/allinkl/ssl/:hostname', req => sslService.remove(req.params.hostname));
   app.get('/api/sites', async () =>
     (await listSites()).map(({ encrypted_credentials: _credentials, git_credentials: _git, ...site }) => site)
   );

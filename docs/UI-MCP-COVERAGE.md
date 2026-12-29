@@ -2,7 +2,7 @@
 
 Automatisch aus den tatsächlichen Fastify-Routen, der zentralen MCP-Registrierung und den ausdrücklich geprüften Ausnahmen in `lib/ui-capabilities.json` erzeugt. Neu erzeugen: `npm run capabilities`. Neue oder entfernte API-Routen sowie nicht existierende MCP-Tools lassen den Abdeckungstest fehlschlagen.
 
-Bestand: 326 API-Funktionen, 272 MCP-Tools, 66 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
+Bestand: 327 API-Funktionen, 273 MCP-Tools, 66 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
 
 Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Einstieg und Service benennen ihren Arbeitskontext. Bei zusammengesetzten Abläufen können mehrere Tool-Aufrufe erforderlich sein. Einzelne Credential- und Binärtransferwege bleiben bewusst im Dashboard.
 
@@ -125,6 +125,7 @@ Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Ein
 | hosting | /hosting | allinkl_accounts | GET /api/hosting/allinkl/accounts | allinkl_accounts | Lesen | Keine zusätzliche | Zugeordnet |  |
 | hosting | /mcp-info | Dashboard-Administration | POST /api/hosting/allinkl/accounts | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Administrative Einrichtung oder Entfernung eines Zugangsdaten enthaltenden Providerkontos bleibt im Dashboard. MCP verwendet ausschließlich die gespeicherten Verbindungen. |
 | hosting | /hosting | allinkl_provision | POST /api/hosting/allinkl/provision | allinkl_provision | Ändern | Keine zusätzliche | Zugeordnet |  |
+| hosting | /hosting | allinkl_ssl_remove | DELETE /api/hosting/allinkl/ssl/:hostname | allinkl_ssl_remove | Ändern | Keine zusätzliche | Zugeordnet |  |
 | hosting | /hosting | allinkl_ssl_status | GET /api/hosting/allinkl/ssl/:hostname | allinkl_ssl_status | Lesen | Keine zusätzliche | Zugeordnet |  |
 | hosting | /hosting | allinkl_ssl_diagnostics | GET /api/hosting/allinkl/ssl/diagnostics | allinkl_ssl_diagnostics | Lesen | Keine zusätzliche | Zugeordnet |  |
 | hosting | /hosting | allinkl_ssl_list | GET /api/hosting/allinkl/ssl | allinkl_ssl_list | Lesen | Keine zusätzliche | Zugeordnet |  |

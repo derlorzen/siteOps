@@ -286,12 +286,40 @@
           td.textContent = String(value ?? '');
           tr.append(td);
         }
+        const action = document.createElement('td');
+        action.dataset.label = 'Aktion';
+        const del = document.createElement('button');
+        del.textContent = 'Entfernen';
+        del.type = 'button';
+        del.className = 'ghost';
+        del.setAttribute('aria-label', 'SSL-Eintrag ' + entry.hostname + ' entfernen');
+        del.addEventListener('click', async () => {
+          if (
+            !confirm(
+              'SSL-Verwaltung für ' +
+                entry.hostname +
+                ' entfernen? SiteOps verlängert das Zertifikat dann nicht mehr. Website und DNS bleiben erhalten.'
+            )
+          )
+            return;
+          del.disabled = true;
+          try {
+            await api('/api/hosting/allinkl/ssl/' + encodeURIComponent(entry.hostname), { method: 'DELETE' });
+            await refreshSsl();
+            show('SSL-Eintrag entfernt.');
+          } catch (error) {
+            del.disabled = false;
+            show(error.message, true);
+          }
+        });
+        action.append(del);
+        tr.append(action);
         sslRows.append(tr);
       }
       if (!all.length) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 4;
+        td.colSpan = 5;
         td.className = 'hosting-empty';
         td.textContent = 'Noch keine automatisch verwalteten Zertifikate.';
         tr.append(td);
