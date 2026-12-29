@@ -630,6 +630,9 @@
   "POST /api/hosting/allinkl/ssl": {
     "tools": ["allinkl_ssl_enable"]
   },
+  "DELETE /api/hosting/allinkl/ssl/:hostname": {
+    "tools": ["allinkl_ssl_remove"]
+  },
   "GET /api/sites": {
     "tools": ["sites_list"]
   },

@@ -104,7 +104,8 @@ weiter über den bestehenden SSL-Worker automatisiert.
 - `allinkl_dns_add`
 - `allinkl_dns_update`
 - `allinkl_provision`
-- `allinkl_ssl_list`, `allinkl_ssl_status`, `allinkl_ssl_enable`
+- `allinkl_ssl_list`, `allinkl_ssl_status`, `allinkl_ssl_enable`, `allinkl_ssl_remove`
+  (beendet nur die Verwaltung in SiteOps, auch für Subdomains, die es bei ALL-INKL nicht mehr gibt)
 - `cms_install_allinkl` (Subdomain, Webroot und CMS-Auftrag)
 
 Alle HTTP-Änderungsrouten sind durch die bestehende Dashboard-Authentifizierung und den Origin-/Content-Type-Schutz geschützt. MCP verwendet den bestehenden OAuth-Zugang.
