@@ -2,7 +2,7 @@
 
 Automatisch aus den tatsächlichen Fastify-Routen, der zentralen MCP-Registrierung und der Angabe an jeder Route (`lib/capability-route.mjs`) erzeugt. Neu erzeugen: `npm run capabilities`. API-Routen ohne Angabe sowie nicht existierende MCP-Tools lassen den Abdeckungstest fehlschlagen.
 
-Bestand: 328 API-Funktionen, 273 MCP-Tools, 67 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
+Bestand: 329 API-Funktionen, 273 MCP-Tools, 68 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
 
 Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Einstieg und Service benennen ihren Arbeitskontext. Bei zusammengesetzten Abläufen können mehrere Tool-Aufrufe erforderlich sein. Einzelne Credential- und Binärtransferwege bleiben bewusst im Dashboard. Die Spalte Freigabe beschreibt den Modus `required`; im Direktmodus entfällt die zusätzliche Freigabe, außer beim Zurücksetzen einer Rechnung.
 
@@ -39,6 +39,7 @@ Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Ein
 | billing | /billing/invoices | billing.updateDraft | PATCH /api/billing/invoices/:id | invoice_draft_update | Ändern | Gebundene Freigabe | Zugeordnet |  |
 | billing | /billing/invoices | billing.invoices | GET /api/billing/invoices | invoices_list | Lesen | Keine zusätzliche | Zugeordnet |  |
 | billing | /billing/invoices | billing.createDraft | POST /api/billing/invoices | invoice_draft_create | Ändern | Keine zusätzliche | Zugeordnet |  |
+| billing | /billing/invoices | Dashboard-Administration | POST /api/billing/lagentools-import | – | Ändern | Dashboard-Entscheidung | Begründete Ausnahme | Persönlich bestätigte Übernahme von LagenTOOLS-Zeiten in einen Rechnungsentwurf. |
 | billing | /billing | billing.projectDeletion.confirm | POST /api/billing/project-deletions/confirm | project_delete_confirm | Ändern | Gebundene Freigabe | Zugeordnet |  |
 | billing | /billing | billing.projectDeletion.preview | POST /api/billing/projects/:id/delete-preview | project_delete_preview | Ändern | Keine zusätzliche | Zugeordnet |  |
 | billing | /billing | billing.editProject | PATCH /api/billing/projects/:id | project_update | Ändern | Keine zusätzliche | Zugeordnet |  |
