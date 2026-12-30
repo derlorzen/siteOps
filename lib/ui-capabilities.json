@@ -1051,6 +1051,12 @@
   "GET /api/ai/usage": {
     "tools": ["ai_usage_get"]
   },
+  "POST /api/security/sources/:site": {
+    "tools": [],
+    "ui": "/security",
+    "status": "ui_only",
+    "reason": "Nur per Dashboard-Freigabe. Die einmalige PHP-Konfiguration darf nicht in einem KI-Protokoll landen."
+  },
   "PUT /api/ai/limits": {
     "tools": ["ai_limits_update"]
   },

@@ -18,6 +18,11 @@
       const actions=document.createElement('div');actions.className='actions';
       const cancel=document.createElement('button');cancel.type='button';cancel.className='ghost';cancel.textContent='Abbrechen';
       const accept=document.createElement('button');accept.type='button';accept.textContent='Diese Änderung ausführen';
+      if (/delet|remov|destroy|purge|drop_|revoke|lösch|entfern/i.test(approval.tool+' '+approval.effect)) {
+        accept.dataset.holdAction='Die angezeigte Änderung endgültig ausführen?';
+        accept.textContent='Zur Freigabe 1,2 s halten';
+        description.textContent+=' Halte die Taste oder Leertaste gedrückt. Loslassen bricht ab.';
+      }
       actions.append(cancel,accept);dialog.append(title,description,target,effect,details,actions);document.body.append(dialog);
       let accepted=false;accept.onclick=()=>{accepted=true;dialog.close();};cancel.onclick=()=>dialog.close();
       dialog.addEventListener('close',()=>{dialog.remove();previous?.focus();resolve(accepted);},{once:true});dialog.showModal();cancel.focus();

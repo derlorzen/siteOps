@@ -371,3 +371,21 @@ body:has(#crmRoot) .navinner{max-width:1620px}
   #crmRoot .crm-project-sections button{white-space:normal;overflow-wrap:anywhere}
   #crmRoot .crm-project-danger button{width:100%;min-height:44px}
 }
+
+#crmRoot .crm-card-top {align-items:center}
+#crmRoot .task-grip {display:inline-grid;place-items:center;min-width:36px;height:40px;touch-action:none;cursor:grab;color:var(--ink-secondary);font-size:22px;user-select:none}
+#crmRoot input.task-pick {width:20px;height:20px;accent-color:var(--siteops-accent);margin-right:auto;cursor:pointer}
+#crmRoot .crm-task-card:has(.task-pick:checked) {border-color:var(--desk-blue);box-shadow:inset 3px 0 var(--desk-blue)}
+#crmRoot .crm-task-card.task-lift {position:fixed;pointer-events:none;z-index:2000;opacity:1;box-shadow:0 12px 30px #132f5440;cursor:grabbing}
+#crmRoot .task-lift[data-stack] {box-shadow:0 4px var(--surface),0 6px var(--line-control),0 10px var(--surface),0 12px var(--line-control),0 18px 34px #132f5438}
+#crmRoot .task-lift[data-stack]::after {content:attr(data-stack);position:absolute;top:-8px;right:-8px;background:var(--siteops-accent);color:var(--siteops-on-accent);border-radius:24px;padding:4px 10px}
+#crmRoot .crm-task-card.gap-before {margin-top:24px}
+#crmRoot .crm-task-card.gap-after {margin-bottom:24px}
+#crmRoot .crm-mobile-columns button.drop-target {outline:2px solid var(--desk-blue);outline-offset:-3px}
+#crmRoot .crm-empty {text-align:left}
+@media(prefers-reduced-motion:no-preference){
+  #crmRoot .crm-task-card {transition:margin .15s ease-in-out,box-shadow .16s ease-in-out}
+  #crmRoot .task-lift {animation:lift-in .16s ease-in-out}
+  #crmRoot .crm-empty {animation:mask-in .22s ease-in-out}
+}
+@keyframes lift-in {from{scale:.98;box-shadow:none}}

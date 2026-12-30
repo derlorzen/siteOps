@@ -86,6 +86,7 @@ import { createActionApprovals } from './lib/action-approvals.mjs';
 import { registerWorkspaceTools } from './lib/workspace-mcp.mjs';
 import { registerJarvisApi } from './lib/jarvis.mjs';
 import { renderJarvis } from './lib/jarvis-ui.mjs';
+import { securityCenter } from './lib/security-center.mjs';
 import { registerWorkspaceHttp, requestLogger } from './lib/workspace-http.mjs';
 import { missingPage } from './lib/dashboard-session.mjs';
 import { renderWorkspaceShell } from './lib/workspace-shell.mjs';
@@ -428,7 +429,7 @@ const billingWorkflows = createBillingWorkflows({
 const workspaceSearch = createWorkspaceSearch({ db });
 const toolsService = createToolsService(db);
 const calendarBridge = createCalendarBridge({ db, encrypt, decrypt, publicBaseUrl: () => cfg.publicBaseUrl });
-const aiUsage = createAiUsage({ db });
+const aiUsage = createAiUsage({ db, notify: sendAlert });
 const backupJobs = createBackupJobs({ db, getSite, backup: site => fullBackup(site, site.backup_max_files || 10000) });
 const workspaceActivity = createWorkspaceActivity(db);
 const projectOverview = createProjectOverview(db);
@@ -2217,6 +2218,7 @@ async function sendAlert(subject, text, metadata = {}) {
     jobs.push({
       channel: 'webhook',
       promise: fetch(cfg.webhook, {
+        signal: AbortSignal.timeout(10000),
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ source: 'siteops', subject, text, timestamp: new Date().toISOString() })
@@ -6790,7 +6792,7 @@ async function mcpAuth(req, reply) {
   return false;
 }
 function page(title, body) {
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · SiteOps</title><meta name="theme-color" content="#f3f6fa"><meta name="robots" content="noindex,nofollow"><meta name="description" content="${esc(title)} im geschützten SiteOps-Arbeitsbereich."><link rel="icon" type="image/svg+xml" href="/assets/siteops.svg"><script defer src="/assets/action-approval.js"></script><script defer src="/assets/interaction-states.js"></script><meta name="siteops-build" content="${esc(buildInfo.build)}"><link rel="stylesheet" href="/assets/app.css?v=1.1.0">${title === 'Kunden & Abrechnung' ? '<link rel="stylesheet" href="/assets/crm-app.css"><link rel="stylesheet" href="/assets/ops-workspace.css">' : '<link rel="stylesheet" href="/assets/ops-workspace.css">'}<link rel="stylesheet" href="/assets/siteops-theme.css"><link rel="stylesheet" href="/assets/workspace-search.css"><link rel="stylesheet" href="/assets/build-footer.css"><link rel="stylesheet" href="/assets/workspace-shell.css">${title === 'LorzCMS' ? '<link rel="stylesheet" href="/assets/lorzcms-workspace.css">' : ''}${title === 'Jarvis' ? '<link rel="stylesheet" href="/assets/jarvis.css"><link rel="manifest" href="/assets/jarvis.webmanifest"><link rel="apple-touch-icon" href="/assets/jarvis-icon-192.png">' : ''} </head><body class="${title === 'Kunden & Abrechnung' ? 'crm-mode siteops-workspace' : 'ops-mode siteops-workspace'}">${renderWorkspaceShell(body, title)}<script>
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · SiteOps</title><meta name="theme-color" content="#f3f6fa"><meta name="robots" content="noindex,nofollow"><meta name="description" content="${esc(title)} im geschützten SiteOps-Arbeitsbereich."><link rel="apple-touch-icon" href="/assets/siteops-180.png"><link rel="icon" sizes="512x512" href="/assets/siteops-512.png"><link rel="icon" type="image/svg+xml" href="/assets/siteops.svg"><script defer src="/assets/action-approval.js"></script><script defer src="/assets/interaction-states.js"></script><meta name="siteops-build" content="${esc(buildInfo.build)}"><link rel="stylesheet" href="/assets/app.css?v=1.1.0">${title === 'Kunden & Abrechnung' ? '<link rel="stylesheet" href="/assets/crm-app.css"><link rel="stylesheet" href="/assets/ops-workspace.css">' : '<link rel="stylesheet" href="/assets/ops-workspace.css">'}<link rel="stylesheet" href="/assets/siteops-theme.css"><link rel="stylesheet" href="/assets/workspace-search.css"><link rel="stylesheet" href="/assets/build-footer.css"><link rel="stylesheet" href="/assets/workspace-shell.css">${title === 'LorzCMS' ? '<link rel="stylesheet" href="/assets/lorzcms-workspace.css">' : ''}${title === 'Jarvis' ? '<link rel="stylesheet" href="/assets/jarvis.css"><link rel="manifest" href="/assets/jarvis.webmanifest"><link rel="apple-touch-icon" href="/assets/jarvis-icon-192.png">' : ''} </head><body class="${title === 'Kunden & Abrechnung' ? 'crm-mode siteops-workspace' : 'ops-mode siteops-workspace'}">${renderWorkspaceShell(body, title)}<script>
 async function siteOpsCopyPrompt(payload,button){
   const old=button?.textContent||'Prompt';
   try{
@@ -7931,7 +7933,12 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
     databaseError = 'Datenbankstart fehlgeschlagen';
     console.error('database startup', { code: e?.code || 'DB_INIT_FAILED' });
   }
-  const app = Fastify({ logger: requestLogger, bodyLimit: 8 * 1024 * 1024 });
+  const app = Fastify({
+    logger: requestLogger,
+    requestTimeout: 120000,
+    maxRequestsPerSocket: 1000,
+    bodyLimit: 8 * 1024 * 1024
+  });
   if (routeObserver) app.addHook('onRoute', routeObserver);
   registerHttpActionGuard(app, { approvals: actionApprovals, state: approvalState, approvalMode: cfg.approvalMode });
   app.setErrorHandler((error, req, reply) => {
@@ -7942,8 +7949,10 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
       .code(status)
       .send({ error: detail.code, message: detail.message + ' ' + detail.next_action, fields: detail.fields });
   });
-  registerWorkspaceHttp(app, buildInfo.build, missingPage);
+  const security = securityCenter({ db, baseUrl: cfg.publicBaseUrl, notify: sendAlert });
+  registerWorkspaceHttp(app, buildInfo.build, missingPage, sendAlert, security.track);
   const dashboardSessions = createDashboardSessions({
+    onFailedLogin: () => security.track('login'),
     q,
     baseUrl: () => cfg.publicBaseUrl,
     username: () => cfg.dashboardUser,
@@ -8237,12 +8246,14 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
       path.startsWith('/calendar/feed/')
     )
       return;
+    if (req.method === 'POST' && req.routeOptions.url === '/security/report') return;
     if (path === '/mcp') {
       if (!(await mcpAuth(req, reply))) return reply;
     } else if (!(await dashboardSessions.guard(req, reply))) return reply;
   });
   app.addHook('onResponse', async (req, reply) => {
-    if (req.method === 'GET') return;
+    if (req.method === 'GET' || req.routeOptions.url === '/security/report' || req.securityProbe) return;
+    if (req.routeOptions.url === '/login' && reply.statusCode === 429) security.track('login', true);
     const path = req.url.split('?')[0];
     if (path.startsWith('/assets/')) return;
     const auth = req.siteopsAuth;
@@ -8295,6 +8306,12 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
   });
   app.get('/jarvis', async (_req, reply) => reply.type('text/html').send(page('Jarvis', renderJarvis())));
   registerJarvisApi(app, { q });
+  security.register(app, page);
+  app.get('/assets/security-center.js', async (_req, reply) =>
+    reply
+      .type('application/javascript')
+      .send(await readFile(new URL('./public/security-center.js', import.meta.url), 'utf8'))
+  );
   app.get('/websites', async (req, reply) =>
     reply.type('text/html').send(page('Websites', renderWebsiteList(await workspaceOverview.portfolio(req.query))))
   );

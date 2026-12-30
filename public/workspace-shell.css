@@ -426,7 +426,9 @@ body.siteops-workspace .ops-main .ops-site-tabs,body.siteops-workspace .ops-main
 body.siteops-workspace .ops-main nav.gliding :is(a,button)[aria-current=page],
 body.siteops-workspace .ops-main nav.gliding button[aria-selected=true]{border-bottom-color:transparent}
 nav.gliding::after {content:'';position:absolute;left:0;bottom:0;height:3px;border-radius:3px;background:var(--desk-blue);
-  width:var(--tab-width);transform:translate(var(--tab-left),var(--tab-top));pointer-events:none;transition:transform .19s ease-in-out,width .17s ease-in-out}
+  left:var(--tab-left);right:var(--tab-right);transform:translateY(var(--tab-top));pointer-events:none;
+  transition:left .16s ease-in-out 40ms,right .16s ease-in-out}
+nav.gliding.glide-back::after{transition-delay:0s,40ms}
 @media(max-width:1100px){
   .work-home .hub-grid {grid-template-columns:minmax(0,1fr)}
   .work-home .hub-grid>div {display:contents}
@@ -477,7 +479,7 @@ nav.gliding::after {content:'';position:absolute;left:0;bottom:0;height:3px;bord
 @keyframes mode-wipe {from{clip-path:circle(0 at var(--mode-origin))}to{clip-path:circle(150vmax at var(--mode-origin))}}
 @media(prefers-reduced-motion:no-preference){
   ::view-transition-old(root){animation:none}
-  ::view-transition-new(root){animation:mode-wipe .34s ease-in-out}
+  html.theme-switch::view-transition-new(root){animation:mode-wipe .34s ease-in-out}
   .ui-empty,.siteops-nav-group[open]>.siteops-nav-children {animation:appear .18s ease-in-out}
   .work-home .hub-box {animation:appear .16s ease-in-out backwards}
   .work-home .hub-box:nth-child(2){animation-delay:30ms}
@@ -495,8 +497,10 @@ body.siteops-workspace .ops-main button[data-hold-delete] {
   background:#a3223a;color:white;border:1px solid #8a1f33;position:relative;isolation:isolate;
   overflow:hidden;user-select:none;touch-action:none;-webkit-touch-callout:none;
 }
-button[data-hold-delete]::before {content:'';position:absolute;inset:0;background:#72162a;z-index:-1;scale:0 1;transform-origin:left}
-button[data-hold-delete].holding::before {scale:1;transition:scale 1s linear}
+:is(button[data-hold-delete],button[data-hold-action])::before {content:'';position:absolute;inset:0;background:#72162a;z-index:-1;scale:0 1;transform-origin:left}
+:is(button[data-hold-delete],button[data-hold-action]).holding::before {scale:1;transition:scale 1.2s linear}
+button[data-hold-action]{position:relative;overflow:hidden;isolation:isolate;touch-action:none;user-select:none;-webkit-touch-callout:none}
+button[data-hold-action]::before{background:currentColor;opacity:.22}
 @media(prefers-reduced-motion:reduce){button[data-hold-delete].holding {outline:3px solid var(--danger)}}
 @media(prefers-reduced-motion:no-preference) {
   .siteops-workspace dialog[open]:not(.workspace-search-dialog) {animation:open-dialog .16s ease-out}
@@ -522,3 +526,129 @@ body.siteops-workspace .ops-main .ai-log td {white-space:normal;overflow-wrap:an
   .siteops-workspace .ai-summary>div {padding:0 10px}
   .siteops-workspace .ai-summary dt {line-height:1.35}
 }
+
+/* Site-level security. A missing report never looks like a clean bill of health. */
+.security-center {display:grid;grid-template-columns:minmax(0,1fr);gap:20px;max-width:1220px}
+body.siteops-workspace .ops-main .security-filter {display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:none;border:none;box-shadow:none;padding:0;margin:0;max-width:none}
+.security-filter label {display:grid;gap:5px;flex:0 1 200px;min-width:0}
+.security-filter label:first-child {flex:0 1 330px}
+.security-filter a {padding:10px}
+.security-insights {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px}
+body.siteops-workspace .ops-main .security-center section {padding:clamp(16px,2vw,24px);margin:0;border:1px solid var(--line);border-radius:var(--radius-card,14px);background:var(--surface)}
+.security-center h2 {margin:0 0 10px;font-size:18px}
+.security-center p,.security-center small,.security-axis,.security-log time {color:var(--ink-secondary);font-size:14px;line-height:1.55}
+.security-center p {margin:6px 0 12px}
+.security-insights strong {display:block;font:600 36px/1.1 var(--font-ui);letter-spacing:-.03em}
+.security-insights dl,.security-log,.security-sites {margin:0;padding:0;list-style:none}
+.security-insights dl>div,.security-axis {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.security-insights dl>div {padding:9px 0;border-bottom:1px solid var(--line)}
+.security-insights dd {font-weight:600;margin:0;font-variant-numeric:tabular-nums}
+.security-trend {display:flex;gap:clamp(2px,.5vw,7px);align-items:end;height:90px;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 30px)}
+.security-trend i {width:100%;height:max(2px,var(--bar));background:var(--line-control);border-radius:4px 4px 0 0;transform-origin:bottom}
+.security-trend .has-hits {background:var(--desk-blue)}
+.security-axis {font-size:13px;margin-top:8px}
+.security-sites li,.security-log li {display:grid;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere;content-visibility:auto;contain-intrinsic-size:auto 78px}
+.security-sites li {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(80px,.5fr) minmax(160px,.7fr)}
+.security-sites small {display:block}
+.security-log li {grid-template-columns:165px minmax(120px,1fr) minmax(0,2fr)}
+.security-center summary {cursor:pointer;font-weight:550;padding:10px 0;min-height:44px}
+.security-install[open] {grid-column:1/-1}
+.security-help {border-top:1px solid var(--line);overflow-wrap:anywhere;padding-top:8px}
+.security-help li {margin:8px 0}
+.security-center :is(ul,ol)>li {margin-left:0}
+@media(max-width:1100px){
+  .security-sites li {grid-template-columns:1fr 1fr}
+  .security-insights {grid-template-columns:1fr 1fr}
+}
+@media(max-width:740px){
+  .security-insights,.security-log li,.security-sites li {grid-template-columns:minmax(0,1fr);gap:6px}
+  .security-insights {gap:14px}
+  .security-filter label,.security-filter label:first-child {flex:1 1 100%}
+}
+
+
+/* User feedback is separate from application state. */
+.siteops-workspace .motion-host {position:relative;-webkit-text-fill-color:transparent;font-variant-numeric:tabular-nums}
+.motion-layer {position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;-webkit-text-fill-color:currentColor;pointer-events:none}
+.motion-layer[data-title]::after {content:attr(data-title);white-space:nowrap}
+.motion-layer i {white-space:pre;font:inherit;line-height:1.2;height:1.2em;display:block;background:none;width:auto;margin:0}
+.motion-layer i::before {content:attr(data-digits)}
+.hub-star {position:relative}
+.outgoing-star {position:absolute;inset:0;margin:auto;pointer-events:none}
+.draw-check {display:inline-flex;vertical-align:middle;margin-right:.45rem}
+.task-spark {position:fixed;pointer-events:none;z-index:2000;width:6px;height:6px;background:var(--desk-blue);border-radius:50%}
+.task-spark:nth-child(odd) {background:var(--positive)}
+.siteops-workspace .text-selection-actions {position:fixed;z-index:150;display:flex;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px #14294022}
+.siteops-workspace .text-selection-actions button {min-height:44px;background:var(--surface);color:var(--ink);border:none}
+.siteops-workspace .text-selection-actions button:hover {background:var(--desk-soft)}
+.siteops-workspace .ops-main :is(input,textarea).meets-requirements:not([type=checkbox],[type=radio]) {
+  box-shadow:inset 4px 0 var(--positive);padding-inline-end:34px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23168864' stroke-width='2'%3E%3Cpath d='m4 12 5 5L20 6'/%3E%3C/svg%3E");
+  background-position:right 9px center;background-size:19px;background-repeat:no-repeat
+}
+.siteops-workspace button:is(.busy-action,[aria-busy=true]) {position:relative;cursor:progress;overflow:hidden}
+.siteops-workspace button:is(.busy-action,[aria-busy=true])::after {content:'';position:absolute;inset:auto 0 0;height:3px;background:currentColor;animation:busy-bar 1s ease-in-out infinite}
+.suite .suite-phase {position:relative}
+.suite .suite-phase.is-before::after {content:'';position:absolute;left:100%;top:23px;width:10px;height:3px;background:var(--desk-blue);transform-origin:left}
+.workspace-search-dialog .result-placeholder {min-height:65px;background:var(--surface-subtle);border-radius:8px}
+.workspace-search-dialog .workspace-search-results {min-height:82px}
+#fleetMetric strong {min-width:50px;text-align:right;font-variant-numeric:tabular-nums}
+.siteops-workspace :is(blockquote,q) {hanging-punctuation:first last}
+body.siteops-workspace .notice-stack {isolation:isolate}
+body.siteops-workspace .notice-stack button.ops-toast:not(:last-child) {transform-origin:center top}
+body.siteops-workspace .notice-stack:not(:hover,:focus-within) button.ops-toast:not(:last-child){margin-bottom:-40px;scale:.94}
+body.siteops-workspace .notice-stack:not(:hover,:focus-within) button.ops-toast:nth-last-child(3){scale:.87}
+body.siteops-workspace .notice-stack button.ops-toast:last-child {z-index:1}
+body.siteops-workspace .notice-stack button.ops-toast:nth-last-child(3) {z-index:-1}
+@keyframes mask-in {from {clip-path:inset(0 100% 0 0 round 5px)}to{clip-path:inset(0 round 5px)}}
+@keyframes roll-in {from {clip-path:inset(0 0 100% 0 round 5px);translate:0 5px}to{clip-path:inset(0 round 5px)}}
+@keyframes counter-grow {from{scale:1 0}}
+@keyframes stroke-draw {from {stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes squash {50%{scale:1.48 .9}}
+@keyframes toast-rise {from{translate:0 8px;clip-path:inset(100% 0 0 0)}}
+@keyframes step-fill {from{scale:0 1}}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.theme-switch)::view-transition-new(root) {animation:none}
+  ::view-transition-group(website-identity){animation-duration:.3s;animation-timing-function:ease-in-out}
+  .siteops-workspace .ops-main :is(.ui-empty,.ui-feedback,.security-insights) {animation:mask-in .21s ease-in-out}
+  .siteops-workspace :is(.workspace-search-hit,.security-sites li,.hub-box .hub-item,#websiteRows tr):nth-child(-n+5) {animation:roll-in .15s ease-in-out backwards}
+  .siteops-workspace :is(.workspace-search-hit,.security-sites li,.hub-box .hub-item,#websiteRows tr):nth-child(2){animation-delay:30ms}
+  .siteops-workspace :is(.workspace-search-hit,.security-sites li,.hub-box .hub-item,#websiteRows tr):nth-child(3){animation-delay:60ms}
+  .siteops-workspace :is(.workspace-search-hit,.security-sites li,.hub-box .hub-item,#websiteRows tr):nth-child(4){animation-delay:90ms}
+  .siteops-workspace :is(.workspace-search-hit,.security-sites li,.hub-box .hub-item,#websiteRows tr):nth-child(5){animation-delay:120ms}
+  .security-trend i {animation:counter-grow .28s ease-in-out}
+  .siteops-workspace .draw-check :is(path,circle) {stroke-dasharray:1;animation:stroke-draw .2s ease-in-out both}
+  .siteops-workspace .draw-check path {animation-delay:.15s}
+  .siteops-workspace .notice-stack button.ops-toast {animation:toast-rise .19s ease-in-out;transition:scale .18s ease-in-out,margin-bottom .18s ease-in-out}
+  .siteops-workspace .text-selection-actions {animation:roll-in .12s ease-in-out}
+  .siteops-workspace #toggleTheme[aria-pressed=true] i::before {animation:squash .2s ease-in-out}
+  .siteops-workspace #toggleTheme[aria-pressed=false] i::before {animation:squash-return .2s ease-in-out}
+  .suite .suite-phase.is-before::after,#setupSteps button:is([aria-current],.is-done)::before {transform-origin:left;animation:step-fill .2s ease-in-out}
+  @supports selector(details::details-content) {
+    .siteops-workspace details.siteops-nav-group::details-content {
+      overflow:clip;block-size:0;interpolate-size:allow-keywords;transform-origin:12% 0;
+      transform:scale(.88,.7);clip-path:inset(0 70% 100% 0 round 8px);
+      transition:block-size .2s ease-in-out,transform .2s ease-in-out,clip-path .2s ease-in-out,content-visibility .2s allow-discrete
+    }
+    .siteops-workspace details.siteops-nav-group[open]::details-content {block-size:auto;transform:none;clip-path:inset(0)}
+    .siteops-nav-group[open]>.siteops-nav-children {animation:none}
+  }
+}
+@keyframes squash-return {50%{scale:1.48 .9}}
+@media(max-width:900px) and (prefers-reduced-motion:no-preference){
+  body.siteops-workspace .siteops-sidebar{transform:scale(.3);transform-origin:32px -28px;clip-path:inset(0 70% 96% 0 round 18px);transition:clip-path .2s ease-in-out,transform .2s ease-in-out,visibility .2s}
+  body.siteops-workspace.siteops-nav-open .siteops-sidebar{transform:none;clip-path:inset(0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .siteops-workspace .motion-host {-webkit-text-fill-color:currentColor}
+  .siteops-workspace .motion-layer {display:none}
+}
+
+@media(max-width:600px){
+  #websiteRows tr {touch-action:pan-y pinch-zoom;position:relative;overflow:clip}
+  #websiteRows tr.swiped {--reveal:96px}
+  #websiteRows tr:has(.swipe-history)>td {translate:calc(-1 * var(--reveal,0px)) 0}
+  #websiteRows .swipe-history {position:absolute;left:100%;bottom:0;display:grid;place-items:center;min-height:44px;width:96px;border-radius:8px;background:var(--desk-soft);color:var(--desk-blue);transform-origin:left;scale:clamp(.65,calc(var(--reveal,0px) / 96px),1) 1}
+  #websiteRows tr.swiped>td,#websiteRows tr.swiped .swipe-history {transition:translate .16s ease-in-out,scale .16s ease-in-out}
+}
+@media(min-width:601px){.swipe-history{display:none}}

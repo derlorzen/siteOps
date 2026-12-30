@@ -31,7 +31,7 @@
         bar.max = Number(max);
         bar.value = Number(value) || 0;
         const percent = Math.floor((value / max) * 100);
-        if (percent >= 80)
+        if (percent >= 50)
           messages.push(name + ' bei ' + percent + ' % des Monatslimits.' + (percent >= 100 ? ' Limit erreicht.' : ''));
       }
     }

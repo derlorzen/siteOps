@@ -13,6 +13,7 @@
   const messages = find('messages');
   const mobile = matchMedia('(max-width: 850px)');
   let workspace, chat, poller, installPrompt;
+  let pollDelay = 1300;
   let project = 'general';
   let online = false;
   let busy = false;
@@ -24,9 +25,10 @@
     const response = await fetch(
       '/api/jarvis/' + path,
       payload === undefined
-        ? { cache: 'no-store' }
+        ? { cache: 'no-store', signal: AbortSignal.timeout(20000) }
         : {
             method: 'POST',
+            signal: AbortSignal.timeout(120000),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           }
@@ -189,7 +191,7 @@
         ...workspace.chats.filter(item => item.id !== value.id)
       ];
     }
-    if (newPhase) renderNav();
+    if (newPhase) {pollDelay = 1300; renderNav();}
     renderChat();
     if (nearEnd || newPhase) viewport.scrollTop = viewport.scrollHeight;
     if (value.phase === 'choosing' && newPhase) options.querySelector('button')?.focus({ preventScroll: true });
@@ -198,7 +200,7 @@
 
   function schedulePoll() {
     clearTimeout(poller);
-    if (chat?.phase === 'running' && !document.hidden) poller = setTimeout(() => void poll(), 1300);
+    if (chat?.phase === 'running' && !document.hidden) poller = setTimeout(() => void poll(), pollDelay);
   }
 
   async function poll() {
@@ -208,9 +210,15 @@
     try {
       const value = await api('chats/' + current.id);
       if (request !== loadedRequest || chat !== current) return;
-      if (value.phase !== current.phase || value.partial !== current.partial) updateChat(value);
+      if (value.phase !== current.phase || value.partial !== current.partial) {
+        pollDelay = 1300;
+        updateChat(value);
+      } else pollDelay = Math.min(5000, Math.round(pollDelay * 1.4));
     } catch (error) {
-      if (request === loadedRequest && current === chat) feedback.textContent = error.message;
+      if (request === loadedRequest && current === chat) {
+        pollDelay = Math.min(30000, pollDelay * 2);
+        feedback.textContent = error.message;
+      }
     } finally {
       if (request === loadedRequest) schedulePoll();
     }

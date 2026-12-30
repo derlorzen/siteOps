@@ -2,14 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAiUsage, aiLimitsSchema, aiReservation } from '../lib/ai-usage.mjs';
 
-function fixture({ calls = 0, monthlyUsd = null, prices = {}, unknownCosts = 0 } = {}) {
+function fixture({ notify, calls = 0, maxCalls = 1, monthlyUsd = null, prices = {}, unknownCosts = 0 } = {}) {
   const statements = [];
   let reservations = 0;
   const query = async (sql, params) => {
     statements.push({ sql, params });
     if (sql.includes('FROM ai_usage_policy'))
       return [
-        [{ monthly_calls: 1, monthly_tokens: 100000, monthly_usd: monthlyUsd, prices_json: JSON.stringify(prices) }]
+        [
+          {
+            monthly_calls: maxCalls,
+            monthly_tokens: 100000,
+            monthly_usd: monthlyUsd,
+            prices_json: JSON.stringify(prices)
+          }
+        ]
       ];
     if (sql.includes('COUNT(*) calls'))
       return [
@@ -33,7 +40,7 @@ function fixture({ calls = 0, monthlyUsd = null, prices = {}, unknownCosts = 0 }
     rollback: async () => {},
     release: () => {}
   };
-  return { service: createAiUsage({ db: { query, getConnection: async () => connection } }), statements };
+  return { service: createAiUsage({ notify, db: { query, getConnection: async () => connection } }), statements };
 }
 test('AI call limit blocks the provider before execution and stores no prompts or credentials', async () => {
   const { service, statements } = fixture({ calls: 1 });
@@ -115,4 +122,19 @@ test('vision cost reservation counts images, not huge JPEG base64 as text tokens
   assert.ok(plan.input >= 10000);
   assert.ok(plan.input < 30000);
   assert.ok(plan.tokens > plan.input);
+});
+
+test('usage warning thresholds include committed reservations, without prompt data', async () => {
+  for (const threshold of [50, 80, 100]) {
+    const notices = [];
+    const { service } = fixture({
+      calls: threshold - 1,
+      maxCalls: 100,
+      notify: async (_title, body) => notices.push(body)
+    });
+    await service.run({ operation: 'responses', body: { model: 'test', input: 'private' } }, async () => ({}));
+    assert.equal(notices.length, 1);
+    assert.ok(notices[0].includes(threshold + ' %'));
+    assert.ok(!notices[0].includes('private'));
+  }
 });

@@ -117,7 +117,7 @@
   };
   const fetchJSON=async(url,method='GET',body)=>{
     const res=await fetch(url,{method,credentials:'same-origin',headers:body?{'content-type':'application/json'}:{},
-      body:body?JSON.stringify(body):undefined});
+      signal:AbortSignal.timeout(method==='GET'?30000:120000),body:body?JSON.stringify(body):undefined});
     const data=await res.json().catch(()=>({}));
     if(!res.ok)throw Error(data.message||data.error||'HTTP '+res.status);
     return data;
@@ -276,7 +276,8 @@
    if(!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches)return change();
    const rect=theme.getBoundingClientRect();
    document.documentElement.style.setProperty('--mode-origin',(rect.right-22)+'px '+(rect.y+rect.height/2)+'px');
-   document.startViewTransition(change);
+   document.documentElement.classList.add('theme-switch');
+   document.startViewTransition(change).finished.finally(()=>document.documentElement.classList.remove('theme-switch'));
  });
  const star=document.createElement('button');star.type='button';star.className='ghost hub-star';
  document.querySelector('.ops-top-actions')?.prepend(star);
@@ -291,7 +292,18 @@
    const saved=pages('favorites'),pinned=saved.some(x=>x.path===path);
    star.hidden=path==='/'||path==='/favorites';star.replaceChildren(document.querySelector('[data-workspace-href="/favorites"] svg').cloneNode(true));star.setAttribute('aria-pressed',String(pinned));
    star.title=pinned?'Favorit entfernen':'Als Favorit speichern';star.setAttribute('aria-label',star.title);
-   star.onclick=()=>{save('favorites',pinned?saved.filter(x=>x.path!==path):[{path,title},...saved]);refresh()};
+   star.onclick=()=>{
+     const before=star.firstElementChild.cloneNode(true);
+     before.style.fill=pinned?'currentColor':'none';
+     save('favorites',pinned?saved.filter(x=>x.path!==path):[{path,title},...saved]);refresh();
+     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+       before.classList.add('outgoing-star');before.setAttribute('aria-hidden','true');star.append(before);
+       before.animate([{filter:'blur(0)'},{opacity:0,filter:'blur(3px)'}],{duration:190,easing:'ease-in-out'}).finished.then(()=>before.remove());
+       const icon=star.firstElementChild;
+       icon.animate([{filter:'blur(3px)',opacity:0},{filter:'blur(0)',opacity:1}],{duration:190,easing:'ease-in-out'});
+       if(!pinned) icon.animate([{clipPath:'polygon(0 100%,100% 100%,100% 100%,0 100%)'},{clipPath:'polygon(0 25%,100% 46%,100% 100%,0 100%)'},{clipPath:'polygon(0 10%,100% 0,100% 100%,0 100%)'},{clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'}],{duration:340,easing:'ease-in-out'});
+     }
+   };
    let recent=pages('recent');
    if(!star.hidden&&title){recent=[{path,title},...recent.filter(x=>x.path!==path)].slice(0,12);save('recent',recent)}
    list(byId('savedPages'),saved,'Noch keine Favoriten. Nutze den Stern in der Kopfzeile.');

@@ -117,3 +117,45 @@ import {websiteRows} from './website-rows.js';
     loadConnections(); loadCatalog(); loadApprovals(); loadAudit();
   }
 })();
+
+// Touch shortcut to the same history available on the detail page. No write on swipe.
+(() => {
+  const rows=document.getElementById('websiteRows');
+  if(!rows)return;
+  let start,open;
+  function reset(){
+    open?.classList.remove('swiped');
+    open?.style.removeProperty('--reveal');
+    open?.querySelector('.swipe-history')?.remove();
+    open=null;
+  }
+  rows.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='touch'||!e.isPrimary||e.target.closest('a,button')||innerWidth>600)return;
+    const row=e.target.closest('tr');
+    if(!row)return;
+    reset();
+    start={x:e.clientX,y:e.clientY,row,pointer:e.pointerId};
+  });
+  rows.addEventListener('pointermove',e=>{
+    if(start?.pointer!==e.pointerId)return;
+    const dx=start.x-e.clientX,dy=e.clientY-start.y;
+    if(!open&&Math.abs(dy)>12){start=null;return;}
+    if(!open&&dx>12){
+      open=start.row;open.setPointerCapture(e.pointerId);
+      const link=document.createElement('a');
+      link.textContent='Verlauf';link.className='swipe-history';
+      link.href=open.querySelector('.ui-identity').href+'#history';
+      open.lastElementChild.append(link);
+    }
+    open?.style.setProperty('--reveal',Math.max(0,Math.min(96,dx))+'px');
+  });
+  rows.addEventListener('pointerup',e=>{
+    if(start?.pointer!==e.pointerId)return;
+    if(start.x-e.clientX>48&&open){open.classList.add('swiped');open.style.removeProperty('--reveal');}
+    else reset();
+    start=null;
+  });
+  rows.addEventListener('pointercancel',()=>{start=null;reset();});
+  document.addEventListener('pointerdown',e=>{if(open&&!e.target.closest('.swipe-history'))reset();},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')reset();});
+})();
