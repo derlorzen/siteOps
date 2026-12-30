@@ -33,13 +33,23 @@
 
   const input = dialog.querySelector('#workspaceSearchInput');
   const results = dialog.querySelector('#workspaceSearchResults');
-  const close = () => dialog.close();
+  let closing;
+  const close = () => {
+    if(!dialog.open || closing) return;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches || !dialog.animate) return dialog.close();
+    const rect=trigger.getBoundingClientRect(), box=dialog.getBoundingClientRect();
+    closing=dialog.animate([{clipPath:'inset(0 round 16px)',translate:'0 0'},
+      {clipPath:'inset(0 40% 90% 40% round 20px)',translate:(rect.x+rect.width/2-box.x-box.width/2)+'px '+(rect.y+rect.height/2-box.y-box.height*.05)+'px'}],
+      {duration:165,easing:'ease-in-out'});
+    closing.onfinish=()=>{closing=null;dialog.close();};
+  };
+  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
   dialog.querySelector('.workspace-search-close').addEventListener('click', close);
   dialog.addEventListener('click', e => { if (e.target === dialog) close(); });
   let hits = [];
   let selected = 0;
   let generation = 0;
-  let debounce,request;
+  let debounce,request,latest;
 
   function choose(index) {
     const url = hits[index]?.url;
@@ -73,6 +83,7 @@
   }
   function reset() {
     request?.abort();
+    if(!dialog.open)latest=null;
     input.removeAttribute('aria-activedescendant');
     input.setAttribute('aria-expanded','false');
     clearTimeout(debounce);
@@ -82,14 +93,16 @@
     results.innerHTML = '<p class="workspace-search-empty">Gib mindestens zwei Zeichen ein, um SiteOps zu durchsuchen.</p>';
   }
   async function search(term) {
+    if(latest?.term===term && performance.now()-latest.time<6000){ hits=latest.hits;draw();return; }
     const run = ++generation; request = new AbortController();
-    results.innerHTML = '<p class="workspace-search-empty">Suche läuft …</p>';
+    results.innerHTML = '<p class="workspace-search-empty result-placeholder" role="status">Suche läuft …</p>';
     try {
       const response = await fetch('/api/workspace/search?q=' + encodeURIComponent(term), { credentials: 'same-origin',signal:AbortSignal.any([request.signal,AbortSignal.timeout(10000)]) });
       if (!response.ok) throw Error('HTTP ' + response.status);
       const result = await response.json();
       if (run !== generation || !dialog.open) return;
       hits = Array.isArray(result.results) ? result.results.filter(row=>/^\/(?!\/)/.test(row.url)&&!/[\\\x00-\x1f]/.test(row.url)) : [];
+      latest={term,time:performance.now(),hits};
       selected = 0;
       draw();
     } catch (error) {

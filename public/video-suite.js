@@ -224,7 +224,7 @@
     const item = document.createElement('div'); item.className = 'suite-chat-message'; item.dataset.role = role;
     const label = document.createElement('strong'); label.textContent = role === 'user' ? 'Du' : 'Creative Agent';
     const content = document.createElement('div'); content.textContent = text; item.append(label, content);
-    for(const attachment of attachments){const link=document.createElement('a');link.href=attachment.url;link.target='_blank';link.rel='noopener';const img=document.createElement('img');img.src=attachment.url;img.alt=attachment.name;img.loading='lazy';img.className='suite-chat-image';link.append(img);item.append(link);}
+    for(const attachment of attachments){const link=document.createElement('a');link.href=attachment.url;link.target='_blank';link.rel='noopener';const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.src=attachment.url;img.alt=attachment.name;img.loading='lazy';img.className='suite-chat-image';link.append(img);item.append(link);}
     if (result?.draft) {
       const b = document.createElement('button'); b.type = 'button';
       const packaging=$('suite-agent-mode').value==='seo' && $('suite-production-id').value;
@@ -304,9 +304,11 @@
           const ratio=Math.min(1,2048/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');
           canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
           const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-          const data=canvas.toDataURL('image/jpeg',.88).split(',')[1];
+          const webp=canvas.toDataURL('image/webp',.88);
+          const supported=webp.startsWith('data:image/webp;');
+          const data=(supported?webp:canvas.toDataURL('image/jpeg',.88)).split(',')[1];
           if(data.length>2796204)throw Error('Bild bleibt nach Aufbereitung zu groß. Bitte kleiner zuschneiden.');
-          chatAttachments.push(await api('chat-images',{project_id:projectId,name:(file.name || 'Screenshot').slice(0,160),mime_type:'image/jpeg',data}));
+          chatAttachments.push(await api('chat-images',{project_id:projectId,name:(file.name || 'Screenshot').slice(0,160),mime_type:supported?'image/webp':'image/jpeg',data}));
         }finally{URL.revokeObjectURL(objectUrl);}
       }
       $('suite-agent-status').textContent=chatAttachments.length+' Bilder angehängt. Beim Absenden werden sie vom Agenten berücksichtigt.';

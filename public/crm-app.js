@@ -28,7 +28,7 @@
   const userError = error => error?.message || String(error);
   async function api(url, method = 'GET', payload) {
     const response = await fetch(url,{
-      method,credentials:'same-origin',
+      method,credentials:'same-origin',signal:AbortSignal.timeout(method==='GET'?30000:120000),
       headers:payload === undefined ? {} : {'content-type':'application/json'},
       body:payload === undefined ? undefined : JSON.stringify(payload)
     });
@@ -41,6 +41,7 @@
     if (!slot) return;
     slot.textContent=message;
     slot.classList.toggle('is-error',error);
+    if(!error)window.siteopsMotion?.success(slot);
     clearTimeout(noticeTimer);
     noticeTimer=setTimeout(()=>{slot.textContent='';slot.classList.remove('is-error');},6500);
   }
@@ -414,7 +415,7 @@
     const sec=Number(task.tracked_seconds||0),running=timer();
     const isRunning=running?.task_id===task.id;
     return '<article class="crm-task-card" draggable="true" data-task-id="'+esc(task.id)+'">'+
-      '<div class="crm-card-top">'+badge(priorityName[task.priority]||'Normal',taskColor(task.priority))+
+      '<div class="crm-card-top"><span class="task-grip" title="Aufgabe ziehen" aria-hidden="true">⠿</span><input type="checkbox" class="task-pick" aria-label="Gemeinsam verschieben: '+esc(task.name)+'" title="Ausgewählte Aufgaben gemeinsam ziehen oder ihren Status ändern">'+badge(priorityName[task.priority]||'Normal',taskColor(task.priority))+
       (task.due_date?badge('◷ '+day(task.due_date),isOverdue(task)?'danger':''):'')+
       '</div><button type="button" class="crm-task-title" data-action="open-task" data-task-id="'+esc(task.id)+'">'+esc(task.name)+'</button>'+
       (task.description?'<p class="crm-task-excerpt">'+esc(task.description)+'</p>':'')+
@@ -754,16 +755,17 @@
     if(!statusOrder.includes(status))return;
     const previous=state.board;
     const columns=Object.fromEntries(statusOrder.map(key=>[key,[...(previous.columns[key]||[])]]));
-    let moving;
+    const ids=chosenTasks(taskId);
+    if(ids.has(referenceId))return;
+    const moving=[];
     for(const key of statusOrder){
-      const i=columns[key].findIndex(t=>t.id===taskId);
-      if(i>=0)moving=columns[key].splice(i,1)[0];
+      for(const task of columns[key])if(ids.has(task.id))moving.push({...task,status});
+      columns[key]=columns[key].filter(t=>!ids.has(t.id));
     }
-    if(!moving)return;
-    moving={...moving,status};
+    if(!moving.length)return;
     const insertion=referenceId?columns[status].findIndex(t=>t.id===referenceId):-1;
-    if(insertion<0)columns[status].push(moving);
-    else columns[status].splice(insertion+(after?1:0),0,moving);
+    if(insertion<0)columns[status].push(...moving);
+    else columns[status].splice(insertion+(after?1:0),0,...moving);
     state.board={...previous,columns};
     state.saving=true;
     render();
@@ -774,9 +776,9 @@
       });
       if(state.projectId===previous.project.id){
         state.board=saved;
-        const task=findTask(taskId);
-        if(task)task.status=status;
-        notice('Task verschoben.');
+        for(const id of ids){const task=findTask(id);if(task)task.status=status;}
+        notice(ids.size===1?'Task verschoben.':ids.size+' Aufgaben verschoben.');
+        if(status==='done')window.siteopsMotion?.celebrate($('crmNotice'));
       }
     }catch(error){
       notice('Verschieben nicht gespeichert: '+userError(error)+'. Board wird neu geladen.',true);
@@ -843,7 +845,7 @@
             (plan.blockers.length?'<div class="crm-error" role="alert">'+plan.blockers.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div><button type="button" class="crm-btn" data-action="close-modal">Schließen</button>':
               '<form class="crm-stack" data-form="project-delete" data-id="'+esc(plan.token)+'">'+
               field('Zur Bestätigung Projektname eingeben','confirmation','','required autocomplete="off" placeholder="'+esc(plan.confirmation)+'"')+
-              '<button type="submit" class="crm-btn crm-btn-primary" data-hold-delete>Zum Löschen halten</button><small>Eine Sekunde gedrückt halten. Mit der Tastatur die Leertaste oder Eingabetaste halten.</small></form>')),'project-delete');
+              '<button type="submit" class="crm-btn crm-btn-primary" data-hold-delete>Zum Löschen halten</button><small>1,2 Sekunden gedrückt halten. Mit der Tastatur die Leertaste oder Eingabetaste halten.</small></form>')),'project-delete');
         }finally{source.disabled=false;}
         break;
       }
@@ -924,6 +926,7 @@
       case 'delete-time':{
         if(!confirm('Diesen noch nicht abgerechneten Eintrag löschen?'))return;
         await api('/api/billing/entries/'+id,'DELETE',{});
+        await window.siteopsMotion?.collapse(source.closest('tr'));
         await reloadAfterChange(currentRoute().section==='project');notice('Zeitbuchung gelöscht.');break;
       }
       case 'draft-invoice':{
@@ -977,6 +980,7 @@
       case 'remove-file':{
         if(!confirm('Anhang löschen?'))return;
         await api('/api/billing/tasks/'+state.taskId+'/files/'+id,'DELETE',{});
+        await window.siteopsMotion?.collapse(source.closest('li,tr,.crm-file'));
         await loadTaskExtras(state.taskId);break;
       }
     }
@@ -1156,6 +1160,63 @@
       if(input){input.focus();if(cursor!==null)input.setSelectionRange(cursor,cursor);}
     }
   });
+  function chosenTasks(id){
+    const checked=[...root.querySelectorAll('.task-pick:checked')].map(input=>input.closest('.crm-task-card').dataset.taskId);
+    return new Set(checked.includes(id)?checked:[id]);
+  }
+  // Pointer capture keeps the grip attached on touch. Native drag remains available on the card.
+  let lift;
+  root.addEventListener('pointerdown',e=>{
+    const handle=e.target.closest('.task-grip');
+    if(!handle||state.saving||lift||!e.isPrimary||e.button!==0)return;
+    e.preventDefault();
+    const card=handle.closest('.crm-task-card'),rect=card.getBoundingClientRect();
+    const ghost=card.cloneNode(true),id=card.dataset.taskId,ids=chosenTasks(id);
+    ghost.inert=true;ghost.setAttribute('aria-hidden','true');
+    ghost.classList.add('task-lift');ghost.removeAttribute('data-task-id');
+    Object.assign(ghost.style,{width:rect.width+'px',left:rect.left+'px',top:rect.top+'px'});
+    if(ids.size>1)ghost.dataset.stack=String(ids.size);
+    root.append(ghost);card.classList.add('is-dragging');
+    handle.setPointerCapture(e.pointerId);
+    lift={id,ids,card,handle,ghost,pid:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,time:e.timeStamp};
+  });
+  root.addEventListener('pointermove',e=>{
+    if(!lift||lift.pid!==e.pointerId)return;
+    const l=lift;
+    const tilt=matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.min(5,Math.max(-5,5*(e.clientX-l.last)/Math.max(1,e.timeStamp-l.time)));
+    l.last=e.clientX;l.time=e.timeStamp;
+    l.ghost.style.transform='translate3d('+(e.clientX-l.x)+'px,'+(e.clientY-l.y)+'px,0) rotate('+tilt+'deg)';
+    const target=document.elementFromPoint(e.clientX,e.clientY);
+    const lane=target?.closest('[data-lane],[data-column]');
+    highlightDrop(lane);
+    l.status=lane?.dataset.lane||lane?.dataset.column;
+    const row=target?.closest('.crm-task-card');
+    const next=row&&!l.ids.has(row.dataset.taskId)?row:null;
+    const rect=next?.getBoundingClientRect();
+    const after=Boolean(rect&&e.clientY>rect.top+rect.height/2);
+    if(l.next!==next||l.after!==after){
+      l.next?.classList.remove('gap-before','gap-after');
+      next?.classList.add(after?'gap-after':'gap-before');l.next=next;l.after=after;
+    }
+    const board=target?.closest('.crm-kanban,.crm-mobile-columns');
+    if(board){
+      const bounds=board.getBoundingClientRect();
+      if(e.clientX<bounds.left+36)board.scrollLeft-=12;
+      if(e.clientX>bounds.right-36)board.scrollLeft+=12;
+    }
+  });
+  function dropLift(commit){
+    if(!lift)return;
+    const l=lift;lift=null;
+    l.card.classList.remove('is-dragging');l.ghost.remove();highlightDrop(null);
+    l.next?.classList.remove('gap-before','gap-after');
+    if(commit&&l.status)
+      void persistMove(l.id,l.status,l.next?.dataset.taskId,l.after);
+  }
+  root.addEventListener('pointerup',e=>{if(lift?.pid===e.pointerId)dropLift(Math.hypot(e.clientX-lift.x,e.clientY-lift.y)>5);});
+  root.addEventListener('lostpointercapture',()=>dropLift(false));
+  window.addEventListener('blur',()=>dropLift(false));
+  window.addEventListener('keydown',e=>{if(e.key==='Escape')dropLift(false);});
   let dragging='',dropTarget;
   function highlightDrop(lane){
     if(lane===dropTarget)return;
@@ -1165,7 +1226,7 @@
   }
   root.addEventListener('dragstart',event=>{
     const card=event.target.closest('.crm-task-card');
-    if(!card||state.saving){event.preventDefault();return;}
+    if(!card||state.saving||lift){event.preventDefault();return;}
     dragging=card.dataset.taskId;
     event.dataTransfer.effectAllowed='move';
     event.dataTransfer.setData('text/plain',dragging);

@@ -1,3 +1,4 @@
+import { renderSecurity } from '../lib/security-ui.mjs';
 import { searchConsoleSetup } from '../lib/search-console-setup.mjs';
 /* global document, innerWidth, getComputedStyle */
 import test from 'node:test';
@@ -355,6 +356,20 @@ test(
       else {
         const renders = {
           '/': ['Arbeitszentrale', () => renderWorkHome(overview)],
+          '/security': [
+            'Sicherheit',
+            () =>
+              renderSecurity({
+                days: 7,
+                sources: [
+                  { id: 'local', source: 'local', name: 'SiteOps', domain: 'siteops.test', enabled: 1 },
+                  { id, name: 'Nordlicht', domain: 'nordlicht.test' }
+                ],
+                stats: [{ source_id: 'local', config_hits: 12, limited_hits: 3 }],
+                trend: [{ bucket: 1, hits: 12 }],
+                logs: [{ source_id: 'local', stamp: 1770000000, config_hits: 12, limited_hits: 3 }]
+              })
+          ],
           '/websites': ['Websites', () => renderWebsiteList(portfolio)],
           '/lorzcms': ['LorzCMS', () => renderCmsWorkspace(cms, escapeHtml)],
           '/hosting': [
@@ -405,6 +420,7 @@ test(
     const paths = [
       '/',
       '/websites',
+      '/security',
       '/setup',
       '/sites/nordlicht',
       '/sites/nordlicht/files',
