@@ -346,9 +346,9 @@
   async function watchPackage(id, failures = 0) {
     let run;
     try { run = await api('packages/' + id + '?project_id=' + projectId); }
-    catch (e) { if (failures >= 3) { packageBusy(false); $('suite-package-status').textContent = e.message; return; } setTimeout(() => watchPackage(id, failures + 1), 3000); return; }
+    catch (e) { if (failures >= 3) { packageBusy(false); $('suite-package-status').textContent = e.message; return; } setTimeout(() => watchPackage(id, failures + 1), 3000 * 2 ** failures); return; }
     drawPackage(run);
-    if (run.status === 'running') { setTimeout(() => watchPackage(id), 2000); return; }
+    if (run.status === 'running') { setTimeout(() => watchPackage(id), document.hidden ? 15000 : 2000); return; }
     packageBusy(false);
     $('suite-package-status').textContent = run.status === 'completed' ? 'Fertig' + (run.total_tokens ? ' · ' + run.total_tokens + ' Tokens' : '') + '. Prüfe die Ergebnisse im Chat und übernimm den Vorschlag.' : 'Abgebrochen: ' + (run.error || 'Schritt fehlgeschlagen.') + ' Bereits fertige Schritte stehen im Chat.';
     if (run.conversation_id) { await loadConversations(); $('suite-conversation').value = run.conversation_id; $('suite-conversation').dispatchEvent(new Event('change')); if (run.status === 'completed') $('suite-prompt').value = ''; }
@@ -986,7 +986,7 @@
     const video = $('ap-video'); video.hidden = run.status !== 'completed';
     if (run.status === 'completed' && shownVideo !== run.job_id) { shownVideo = run.job_id; video.src = '/api/video-suite/preview/' + encodeURIComponent(run.job_id); }
     clearTimeout(timer);
-    if (run.status === 'running') timer = setTimeout(refresh, 4000);
+    if (run.status === 'running') timer = setTimeout(refresh, document.hidden ? 20000 : 4000);
   }
   async function refresh() {
     if (!current) return;

@@ -26,7 +26,9 @@
   const mix = (hex, target, weight) => '#' + [1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-weight)+parseInt(target.slice(i,i+2),16)*weight).toString(16).padStart(2,'0')).join('');
   function foreground(hex) {
     const y=luminance(hex), dark=luminance('#111827');
-    return (1.05 / (y + 0.05)) >= ((y + 0.05) / (dark+0.05)) ? '#FFFFFF' : '#111827';
+    const whiteRatio=1.05 / (y + 0.05), darkRatio=(y + 0.05) / (dark + 0.05);
+    if (whiteRatio >= 4.5 && whiteRatio >= darkRatio) return '#FFFFFF';
+    return darkRatio >= 4.5 ? '#111827' : '#000000';
   }
   function applyColor(accent) {
     if (!valid(accent)) return;
