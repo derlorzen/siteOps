@@ -27,7 +27,7 @@ jobs:
     env:
       SITEOPS_APPROVAL_MODE: required
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -219,7 +219,7 @@ jobs:
   docker-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build runner image
         run: docker build -t siteops-browser-runner ./runner
       - name: Run real browser smoke test against the container
