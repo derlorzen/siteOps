@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFile } from 'node:fs/promises';
 import { createCoolifyDeployer, capabilitiesFor } from '../lib/coolify-deployer.mjs';
 import { createCoolifyClient } from '../lib/coolify.mjs';
 import { inspectFiles, inspectCompose, createApplicationAnalyzer } from '../lib/coolify-analyze.mjs';
@@ -9,6 +8,7 @@ import { publicIp, maskSecrets, redactValue, publicAddresses } from '../lib/cool
 import { encryptWithKey, decryptWithKey } from '../lib/crypto.mjs';
 import { registerCoolifyDeploymentTools } from '../lib/coolify-deployer-api.mjs';
 import * as z from 'zod/v4';
+import { applicationSource } from './helpers/application-source.mjs';
 
 const connectionId = '11111111-1111-4111-8111-111111111111';
 const projectId = '22222222-2222-4222-8222-222222222222';
@@ -570,7 +570,7 @@ test('MCP tools serialize schemas and enforce server-side explicit approval', as
   assert.equal(registered.get('coolify_app_status').definition.annotations.readOnlyHint, true);
   assert.equal(registered.get('coolify_install_execute').definition.annotations.readOnlyHint, false);
   await assert.rejects(registered.get('coolify_install_execute').run({ id: 'bad', approve: false }));
-  const source = await readFile(new URL('../app.mjs', import.meta.url), 'utf8');
+  const source = await applicationSource();
   assert.ok(source.includes('registerCoolifyDeploymentTools(s, coolifyDeployer, toolText)'));
   assert.ok(source.includes('async function mcpAuth(req, reply)'));
 });

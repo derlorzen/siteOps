@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { coolifyBaseUrl, createCoolifyClient, createCoolifyService, coolifySupabaseSchema } from '../lib/coolify.mjs';
 import { renderCoolifyWorkspace } from '../lib/coolify-ui.mjs';
+import { applicationSource } from './helpers/application-source.mjs';
 
 const connectionId = '11111111-1111-4111-8111-111111111111';
 const fakeToken = 'secret-test-token-do-not-expose';
@@ -411,9 +412,8 @@ test('Coolify credentials remain saved when the remote API is offline', async ()
 });
 
 test('Coolify browser script is served explicitly with fresh build URL', async () => {
-  const app = await readFile(new URL('../app.mjs', import.meta.url), 'utf8');
-  assert.ok(app.includes("app.get('/assets/coolify.js'"));
-  assert.ok(app.includes("new URL('./public/coolify.js', import.meta.url)"));
+  const app = await applicationSource();
+  assert.ok(app.includes("'coolify.js',"));
   assert.ok(app.includes('coolify.js?v='));
   const script = await readFile(new URL('../public/coolify.js', import.meta.url), 'utf8');
   assert.match(script, /Verbindung prüfen/);

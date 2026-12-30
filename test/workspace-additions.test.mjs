@@ -7,6 +7,7 @@ import { createWorkspaceSearch, registerWorkspaceSearchRoutes } from '../lib/wor
 import { createProjectOverview, registerProjectOverviewRoutes } from '../lib/project-overview.mjs';
 import { createWorkspaceActivity, registerWorkspaceActivityRoutes } from '../lib/workspace-activity.mjs';
 import { createConnectionProfiles, registerConnectionProfileRoutes } from '../lib/connection-profiles.mjs';
+import { applicationSource } from './helpers/application-source.mjs';
 
 test('global search escapes SQL wildcard input and parameterizes queries', async () => {
   const queries = [];
@@ -212,7 +213,7 @@ test('backend routes and browser UI are present without regressions', async () =
   const appJs = await readFile(new URL('../public/crm-app.js', import.meta.url), 'utf8');
   assert.match(appJs, /project360Panel/);
   assert.match(appJs, /activityTimeline/);
-  const server = await readFile(new URL('../app.mjs', import.meta.url), 'utf8');
+  const server = await applicationSource();
   assert.match(server, /serverProfileSelect/);
   assert.match(server, /\/api\/site-connection-test/);
   const migration = await readFile(new URL('../migrations/0010_connection_profiles.sql', import.meta.url), 'utf8');

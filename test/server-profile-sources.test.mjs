@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createConnectionProfiles, registerConnectionProfileRoutes } from '../lib/connection-profiles.mjs';
+import { applicationSource } from './helpers/application-source.mjs';
 
 const firstSite = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -41,7 +41,7 @@ test('a dedicated endpoint serves existing websites to the profile selector', as
 });
 
 test('website setup loads hosting sources from the dedicated endpoint and handles errors', async () => {
-  const appSource = await readFile(new URL('../app.mjs', import.meta.url), 'utf8');
+  const appSource = await applicationSource();
   const setup = appSource.slice(
     appSource.indexOf('function setupPage()'),
     appSource.indexOf('function setupPage()') + 22000

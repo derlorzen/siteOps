@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { renderCmsWorkspace } from '../lib/lorzcms-workspace.mjs';
 import { createCmsController } from '../lib/lorzcms.mjs';
+import { applicationSource } from './helpers/application-source.mjs';
 
 const esc = value =>
   String(value ?? '').replace(
@@ -185,7 +186,7 @@ test('page-specific client parses and supports project editing, health check and
     'resumeId'
   ])
     assert.ok(client.includes(part), part);
-  const server = await readFile(new URL('../app.mjs', import.meta.url), 'utf8');
+  const server = await applicationSource();
   for (const part of [
     '/lorzcms/installations/:id',
     '/api/lorzcms/installations/:id/resume',

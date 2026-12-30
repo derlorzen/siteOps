@@ -7,6 +7,7 @@ import {
   createCoolifyGitService
 } from '../lib/coolify-git.mjs';
 import { createCoolifyClient } from '../lib/coolify.mjs';
+import { applicationSource } from './helpers/application-source.mjs';
 
 const connectionId = '11111111-1111-4111-8111-111111111111';
 const token = 'test-secret-coolify-token';
@@ -273,7 +274,7 @@ test('Compose apps get service domains, compose path and variables before the de
 });
 
 test('Coolify dashboard and MCP publish regular projects and Git apps', async () => {
-  const app = await readFile(new URL('../app.mjs', import.meta.url), 'utf8');
+  const app = await applicationSource();
   const ui = await readFile(new URL('../lib/coolify-ui.mjs', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/coolify.js', import.meta.url), 'utf8');
   assert.match(app, /coolify_project_create/);
