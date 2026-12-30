@@ -27,25 +27,31 @@ import {websiteRows} from './website-rows.js';
       $('websiteNext').disabled = data.next_offset == null;
     };
     async function load(offset = 0, updateUrl = true) {
-      request?.abort();
+      clearTimeout(timer); request?.abort();
       const current = new AbortController(); request = current;
       const params = new URLSearchParams(new FormData(form)); params.set('offset', offset); for(const key of ['project_id','customer_id','limit']) if(data.filters[key])params.set(key,data.filters[key]);
       $('websiteCollection').setAttribute('aria-busy','true'); errorBox.hidden = true;
       try {
-        const value = await api('/api/workspace/websites?' + params, {signal:current.signal});
+        const value = await api('/api/workspace/websites?' + params, {signal:AbortSignal.any([current.signal,AbortSignal.timeout(15000)])});
         if (current.signal.aborted) return;
         render(value);
         if (updateUrl) history.replaceState(null,'','/websites?' + params);
       } catch (error) {
-        if (error.name === 'AbortError') return;
+        if (current.signal.aborted) return;
         errorBox.hidden = false; errorBox.setAttribute('role','alert');
         errorBox.innerHTML = '<div class="ui-feedback"><strong>Websites konnten nicht aktualisiert werden.</strong><p>Die letzte geladene Ansicht bleibt sichtbar. Prüfe die Verbindung und versuche es erneut.</p><button class="ghost" type="button" id="websiteRetry">Erneut versuchen</button></div>';
         $('websiteRetry').onclick = () => load(offset);
       } finally { if (request === current) $('websiteCollection').removeAttribute('aria-busy'); }
     }
+    form.addEventListener('reset', event => {
+      event.preventDefault();
+      clearTimeout(timer);
+      form.elements.query.value='';form.elements.status.value='all';form.elements.sort.value='name';
+      load();
+    });
     form.addEventListener('submit', event => { event.preventDefault(); clearTimeout(timer); load(); });
-    form.addEventListener('input', event => { if (event.target.name === 'query') { clearTimeout(timer); timer = setTimeout(() => load(), 180); } });
-    form.addEventListener('change', () => { clearTimeout(timer); load(); });
+    form.addEventListener('input', event => { if (event.target.name === 'query') { request?.abort(); clearTimeout(timer); timer = setTimeout(() => load(), 180); } });
+    form.addEventListener('change', event => { if(event.target.tagName==='SELECT'){clearTimeout(timer); load();} });
     $('websitePrevious').onclick = () => load(Math.max(0, data.filters.offset - data.filters.limit));
     $('websiteNext').onclick = () => load(data.next_offset || 0);
     window.addEventListener('popstate', () => {

@@ -3,15 +3,16 @@
   'use strict';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const typeLabel = { customer: 'Kunde', project: 'Projekt', task: 'Task', site: 'Website', invoice: 'Rechnung' };
-  const typeIcon = { customer: '◎', project: '▤', task: '☑', site: '◈', invoice: '▧' };
+  const typeLabel = { customer: 'Kunde', project: 'Projekt', task: 'Aufgabe', site: 'Website', invoice: 'Rechnung' };
+  const routes = {customer:'/billing/customers',project:'/billing',task:'/billing/activity',site:'/websites',invoice:'/billing/invoices'};
+  const magnifier='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>';
 
   const header = document.querySelector('.siteops-topbar') || document.querySelector('.crm-topbar') || document.querySelector('.ops-workspace-bar');
   if (!header) return;
   const trigger = document.createElement('button');
   trigger.type = 'button';
   trigger.className = 'workspace-search-trigger';
-  trigger.innerHTML = '<span class="workspace-search-icon" aria-hidden="true">⌕</span><span>Alles durchsuchen</span><kbd>Ctrl K</kbd>';
+  trigger.innerHTML = '<span class="workspace-search-icon" aria-hidden="true">' + magnifier + '</span><span>Alles durchsuchen</span><kbd>Strg K</kbd>';
   trigger.setAttribute('aria-label', 'Globale Suche öffnen (Strg+K)');
   // Keep search inside the right-hand topbar actions on both mobile and desktop.
   const actions = header.querySelector('.crm-top-actions, .ops-top-actions');
@@ -21,9 +22,9 @@
   const dialog = document.createElement('dialog');
   dialog.className = 'workspace-search-dialog';
   dialog.setAttribute('aria-label', 'SiteOps Suche');
-  dialog.innerHTML = '<div class="workspace-search-field"><span aria-hidden="true">⌕</span>' +
-    '<input type="search" id="workspaceSearchInput" placeholder="Kunden, Projekte, Tasks, Websites, Rechnungen …"' +
-    ' autocomplete="off" aria-label="Alle Bereiche durchsuchen" aria-controls="workspaceSearchResults">' +
+  dialog.innerHTML = '<div class="workspace-search-field"><span aria-hidden="true">' + magnifier + '</span>' +
+    '<input type="search" id="workspaceSearchInput" placeholder="Kunden, Projekte, Aufgaben, Websites, Rechnungen …"' +
+    ' maxlength="90" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" aria-label="Alle Bereiche durchsuchen" aria-controls="workspaceSearchResults">' +
     '<button type="button" class="workspace-search-close" aria-label="Schließen">ESC</button></div>' +
     '<div id="workspaceSearchResults" class="workspace-search-results" role="listbox" aria-label="Suchergebnisse">' +
     '<p class="workspace-search-empty">Gib mindestens zwei Zeichen ein, um SiteOps zu durchsuchen.</p></div>' +
@@ -38,7 +39,7 @@
   let hits = [];
   let selected = 0;
   let generation = 0;
-  let debounce;
+  let debounce,request;
 
   function choose(index) {
     const url = hits[index]?.url;
@@ -47,6 +48,8 @@
     window.location.assign(url);
   }
   function updateActive() {
+    input.setAttribute('aria-expanded','true');
+    input.setAttribute('aria-activedescendant','workspaceHit'+selected);
     results.querySelectorAll('[data-index]').forEach(button => {
       const active = Number(button.dataset.index) === selected;
       button.classList.toggle('selected', active);
@@ -61,7 +64,7 @@
     results.innerHTML = hits.map((row, index) =>
       '<a role="option" aria-selected="false" id="workspaceHit' + index + '" data-index="' + index +
       '" class="workspace-search-hit" href="' + esc(row.url) + '">' +
-      '<span class="workspace-search-hit-icon" aria-hidden="true">' + (typeIcon[row.type] || '•') + '</span>' +
+      '<span class="workspace-search-hit-icon" aria-hidden="true">' + (document.querySelector('[data-workspace-href="'+routes[row.type]+'"] svg')?.outerHTML || magnifier) + '</span>' +
       '<span class="workspace-search-hit-content"><strong>' + esc(row.title) + '</strong>' +
       '<small>' + esc(row.subtitle) + '</small></span>' +
       '<span class="workspace-search-hit-type">' + esc(typeLabel[row.type] || row.type) + '</span></a>'
@@ -69,6 +72,9 @@
     updateActive();
   }
   function reset() {
+    request?.abort();
+    input.removeAttribute('aria-activedescendant');
+    input.setAttribute('aria-expanded','false');
     clearTimeout(debounce);
     generation++;
     hits = [];
@@ -76,14 +82,14 @@
     results.innerHTML = '<p class="workspace-search-empty">Gib mindestens zwei Zeichen ein, um SiteOps zu durchsuchen.</p>';
   }
   async function search(term) {
-    const run = ++generation;
+    const run = ++generation; request = new AbortController();
     results.innerHTML = '<p class="workspace-search-empty">Suche läuft …</p>';
     try {
-      const response = await fetch('/api/workspace/search?q=' + encodeURIComponent(term), { credentials: 'same-origin' });
+      const response = await fetch('/api/workspace/search?q=' + encodeURIComponent(term), { credentials: 'same-origin',signal:AbortSignal.any([request.signal,AbortSignal.timeout(10000)]) });
       if (!response.ok) throw Error('HTTP ' + response.status);
       const result = await response.json();
       if (run !== generation || !dialog.open) return;
-      hits = Array.isArray(result.results) ? result.results : [];
+      hits = Array.isArray(result.results) ? result.results.filter(row=>/^\/(?!\/)/.test(row.url)&&!/[\\\x00-\x1f]/.test(row.url)) : [];
       selected = 0;
       draw();
     } catch (error) {
@@ -95,6 +101,8 @@
     if (dialog.open) return;
     input.value = '';
     reset();
+    const rect=trigger.getBoundingClientRect();
+    dialog.style.setProperty('--search-x',rect.x+rect.width/2-innerWidth/2+'px');
     dialog.showModal();
     input.focus();
   }

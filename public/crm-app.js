@@ -843,7 +843,7 @@
             (plan.blockers.length?'<div class="crm-error" role="alert">'+plan.blockers.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div><button type="button" class="crm-btn" data-action="close-modal">Schließen</button>':
               '<form class="crm-stack" data-form="project-delete" data-id="'+esc(plan.token)+'">'+
               field('Zur Bestätigung Projektname eingeben','confirmation','','required autocomplete="off" placeholder="'+esc(plan.confirmation)+'"')+
-              '<button type="submit" class="crm-btn crm-btn-primary">Projekt endgültig löschen</button></form>')),'project-delete');
+              '<button type="submit" class="crm-btn crm-btn-primary" data-hold-delete>Zum Löschen halten</button><small>Eine Sekunde gedrückt halten. Mit der Tastatur die Leertaste oder Eingabetaste halten.</small></form>')),'project-delete');
         }finally{source.disabled=false;}
         break;
       }
@@ -1156,7 +1156,13 @@
       if(input){input.focus();if(cursor!==null)input.setSelectionRange(cursor,cursor);}
     }
   });
-  let dragging='';
+  let dragging='',dropTarget;
+  function highlightDrop(lane){
+    if(lane===dropTarget)return;
+    dropTarget?.classList.remove('drop-target');
+    dropTarget=lane;
+    dropTarget?.classList.add('drop-target');
+  }
   root.addEventListener('dragstart',event=>{
     const card=event.target.closest('.crm-task-card');
     if(!card||state.saving){event.preventDefault();return;}
@@ -1165,16 +1171,17 @@
     event.dataTransfer.setData('text/plain',dragging);
     card.classList.add('is-dragging');
   });
-  root.addEventListener('dragend',()=>{
+  root.addEventListener('dragend',()=>{highlightDrop(null);
     dragging='';
     root.querySelectorAll('.is-dragging').forEach(card=>card.classList.remove('is-dragging'));
   });
   root.addEventListener('dragover',event=>{
-    if(dragging&&event.target.closest('[data-lane]')){
+    if(dragging)highlightDrop(event.target.closest('[data-lane]'));
+    if(dragging&&dropTarget){
       event.preventDefault();event.dataTransfer.dropEffect='move';
     }
   });
-  root.addEventListener('drop',event=>{
+  root.addEventListener('drop',event=>{highlightDrop(null);
     const lane=event.target.closest('[data-lane]');
     if(!dragging||!lane)return;
     event.preventDefault();

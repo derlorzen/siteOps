@@ -35,6 +35,15 @@ test(
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://siteops.test/**', async route => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/assets/plex-latin.woff2')
+        return route.fulfill({
+          contentType: 'font/woff2',
+          body: await readFile(
+            new URL(
+              import.meta.resolve('@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2')
+            )
+          )
+        });
       if (url.pathname.startsWith('/assets/'))
         return route.fulfill({
           contentType: url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript',

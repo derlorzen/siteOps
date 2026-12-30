@@ -8,6 +8,7 @@ import { renderSiteOperations } from './lib/site-operations-page.mjs';
 import Fastify from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import mysql from 'mysql2/promise';
+import { waitForDatabase } from './lib/database-startup.mjs';
 import crypto from 'node:crypto';
 import tls from 'node:tls';
 import { lookup as dnsLookup } from 'node:dns/promises';
@@ -85,6 +86,8 @@ import { createActionApprovals } from './lib/action-approvals.mjs';
 import { registerWorkspaceTools } from './lib/workspace-mcp.mjs';
 import { registerJarvisApi } from './lib/jarvis.mjs';
 import { renderJarvis } from './lib/jarvis-ui.mjs';
+import { registerWorkspaceHttp, requestLogger } from './lib/workspace-http.mjs';
+import { missingPage } from './lib/dashboard-session.mjs';
 import { renderWorkspaceShell } from './lib/workspace-shell.mjs';
 import { renderMcpAdmin } from './lib/mcp-ui.mjs';
 import { runMcpDiagnostics } from './lib/mcp-diagnostics.mjs';
@@ -2269,7 +2272,7 @@ async function recordAudit(entry) {
       ]
     );
   } catch (e) {
-    console.error('audit log write failed', e);
+    console.error('audit log write failed', e.code);
   }
 }
 async function auditLogList(limit = 200) {
@@ -6787,7 +6790,7 @@ async function mcpAuth(req, reply) {
   return false;
 }
 function page(title, body) {
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · SiteOps</title><meta name="theme-color" content="#f4f6f9"><script defer src="/assets/action-approval.js"></script><script defer src="/assets/interaction-states.js"></script><meta name="siteops-build" content="${esc(buildInfo.build)}"><link rel="stylesheet" href="/assets/app.css?v=1.1.0">${title === 'Kunden & Abrechnung' ? '<link rel="stylesheet" href="/assets/crm-app.css"><link rel="stylesheet" href="/assets/ops-workspace.css">' : '<link rel="stylesheet" href="/assets/ops-workspace.css">'}<link rel="stylesheet" href="/assets/siteops-theme.css"><link rel="stylesheet" href="/assets/workspace-search.css"><link rel="stylesheet" href="/assets/build-footer.css"><link rel="stylesheet" href="/assets/workspace-shell.css">${title === 'LorzCMS' ? '<link rel="stylesheet" href="/assets/lorzcms-workspace.css">' : ''}${title === 'Jarvis' ? '<link rel="stylesheet" href="/assets/jarvis.css"><link rel="manifest" href="/assets/jarvis.webmanifest"><link rel="apple-touch-icon" href="/assets/jarvis-icon-192.png">' : ''} </head><body class="${title === 'Kunden & Abrechnung' ? 'crm-mode siteops-workspace' : 'ops-mode siteops-workspace'}">${renderWorkspaceShell(body, title)}<script>
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · SiteOps</title><meta name="theme-color" content="#f3f6fa"><meta name="robots" content="noindex,nofollow"><meta name="description" content="${esc(title)} im geschützten SiteOps-Arbeitsbereich."><link rel="icon" type="image/svg+xml" href="/assets/siteops.svg"><script defer src="/assets/action-approval.js"></script><script defer src="/assets/interaction-states.js"></script><meta name="siteops-build" content="${esc(buildInfo.build)}"><link rel="stylesheet" href="/assets/app.css?v=1.1.0">${title === 'Kunden & Abrechnung' ? '<link rel="stylesheet" href="/assets/crm-app.css"><link rel="stylesheet" href="/assets/ops-workspace.css">' : '<link rel="stylesheet" href="/assets/ops-workspace.css">'}<link rel="stylesheet" href="/assets/siteops-theme.css"><link rel="stylesheet" href="/assets/workspace-search.css"><link rel="stylesheet" href="/assets/build-footer.css"><link rel="stylesheet" href="/assets/workspace-shell.css">${title === 'LorzCMS' ? '<link rel="stylesheet" href="/assets/lorzcms-workspace.css">' : ''}${title === 'Jarvis' ? '<link rel="stylesheet" href="/assets/jarvis.css"><link rel="manifest" href="/assets/jarvis.webmanifest"><link rel="apple-touch-icon" href="/assets/jarvis-icon-192.png">' : ''} </head><body class="${title === 'Kunden & Abrechnung' ? 'crm-mode siteops-workspace' : 'ops-mode siteops-workspace'}">${renderWorkspaceShell(body, title)}<script>
 async function siteOpsCopyPrompt(payload,button){
   const old=button?.textContent||'Prompt';
   try{
@@ -6847,14 +6850,17 @@ function settingsPage() {
   return page(
     'Einstellungen',
     `
-    <header><div><h1>Einstellungen</h1><p>Zentrale Konfiguration für Backups, Standardwerte neuer Websites und Benachrichtigungen.</p></div><span class="pill ok">MySQL verbunden</span></header>
-    <section class="form-card siteops-appearance-section" aria-labelledby="siteopsAppearanceHeading">
+    <header><div><h1>Einstellungen</h1><p>Wähle einen Bereich. Änderungen an der Konfiguration werden gemeinsam gespeichert.</p></div></header>
+    <nav class="ui-tabs settings-tabs" aria-label="Einstellungsbereiche">
+      <a href="#system">Darstellung</a><a href="#backups">Backups</a><a href="#defaults">Websites</a><a href="#alerts">Meldungen</a><a href="#seo">SEO & Tests</a>
+    </nav>
+    <section data-settings="system" class="form-card siteops-appearance-section" aria-labelledby="siteopsAppearanceHeading">
       <div class="sectionhead"><div><span class="eyebrow">Darstellung</span><h2 id="siteopsAppearanceHeading">Design & Farben</h2></div></div>
       <p class="lead">Passe die Akzentfarbe des gesamten SiteOps-Workspaces an. Die Einstellung gilt auch für die Kundenverwaltung.</p>
       <button type="button" class="siteops-theme-settings-button" data-siteops-theme-open aria-label="Design und Farben anpassen"><span class="siteops-theme-button-dot" aria-hidden="true"></span>Design anpassen</button>
     </section>
     <form id="configForm" class="config-form" data-unsaved-guard>
-      <section class="form-card"><div class="sectionhead"><div><span class="eyebrow">Backup-Ziel</span><h2>GitHub</h2></div><span class="pill ${s.githubBackupTokenConfigured && s.githubBackupRepo ? 'ok' : ''}">${s.githubBackupTokenConfigured && s.githubBackupRepo ? 'KONFIGURIERT' : 'OFFEN'}</span></div>
+      <section data-settings="backups" class="form-card"><div class="sectionhead"><div><span class="eyebrow">Backup-Ziel</span><h2>GitHub</h2></div><span class="pill ${s.githubBackupTokenConfigured && s.githubBackupRepo ? 'ok' : ''}">${s.githubBackupTokenConfigured && s.githubBackupRepo ? 'KONFIGURIERT' : 'OFFEN'}</span></div>
         <p class="lead">SiteOps legt Versionsstände aller verwalteten Websites in einem separaten privaten GitHub-Repository ab. Der Token wird verschlüsselt in MySQL gespeichert.</p>
         <div class="formgrid">
           <label>Backup-Repository <small>Format: Besitzer/Repository, z. B. your-org/siteops-backups</small><input name="githubBackupRepo" value="${esc(s.githubBackupRepo)}" placeholder="your-org/siteops-backups"></label>
@@ -6866,7 +6872,7 @@ function settingsPage() {
         <div class="buttonrow"><button type="button" class="ghost" id="testGitHub">GitHub-Verbindung testen</button><span class="inline-status" id="githubStatus"></span></div>
       </section>
 
-      <section class="form-card"><div class="sectionhead"><div><span class="eyebrow">Neue Websites</span><h2>Standardwerte</h2></div></div>
+      <section data-settings="defaults" class="form-card"><div class="sectionhead"><div><span class="eyebrow">Neue Websites</span><h2>Standardwerte</h2></div></div>
         <p class="lead">Diese Werte werden beim Anlegen einer neuen Website vorgeschlagen. Pro Website kannst du sie danach separat ändern.</p>
         <div class="formgrid">
           <label>Backup-Intervall <small>Empfehlung für normale Websites: 24 Stunden.</small><div class="inputsuffix"><input name="defaultBackupHours" type="number" min="0.25" max="720" step="0.25" value="${backupHours}"><span>Std.</span></div></label>
@@ -6877,7 +6883,7 @@ function settingsPage() {
         </div>
       </section>
 
-      <section class="form-card"><div class="sectionhead"><div><span class="eyebrow">Alarme</span><h2>Benachrichtigungen</h2></div></div>
+      <section data-settings="alerts" class="form-card"><div class="sectionhead"><div><span class="eyebrow">Alarme</span><h2>Benachrichtigungen</h2></div></div>
         <p class="lead">E-Mail und Webhook können parallel genutzt werden. Das SMTP-Passwort wird wie der GitHub-Token verschlüsselt gespeichert.</p>
         <div class="formgrid">
           <label>Maximale Fehlermeldungen pro Monitoring-Vorfall <small>Inklusive Erstmeldung; Wiederholungen frühestens nach 6 bzw. weiteren 24 Stunden. Entwarnung zählt nicht.</small><input name="maxIncidentAlerts" type="number" min="1" max="10" value="${s.maxIncidentAlerts}"></label>
@@ -6894,7 +6900,7 @@ function settingsPage() {
         <div class="buttonrow"><button type="button" class="ghost" id="testAlert">Testbenachrichtigung senden</button><span class="inline-status" id="alertStatus"></span></div>
       </section>
 
-      <section class="form-card"><div class="sectionhead"><div><span class="eyebrow">SEO / Lighthouse</span><h2>SEO-Audits</h2></div><span class="pill ${s.pageSpeedApiKeyConfigured ? 'ok' : ''}">${s.pageSpeedApiKeyConfigured ? 'PAGESPEED AKTIV' : 'OHNE PAGESPEED'}</span></div>
+      <section data-settings="seo" class="form-card"><div class="sectionhead"><div><span class="eyebrow">SEO / Lighthouse</span><h2>SEO-Audits</h2></div><span class="pill ${s.pageSpeedApiKeyConfigured ? 'ok' : ''}">${s.pageSpeedApiKeyConfigured ? 'PAGESPEED AKTIV' : 'OHNE PAGESPEED'}</span></div>
         <p class="lead">Der normale SEO-Crawl funktioniert ohne externe API. SiteOps prüft die Lighthouse-Unterstützung direkt beim Browser-Runner. Ohne Unterstützung wird ein Google PageSpeed Insights API-Key benötigt.</p>
         <div class="formgrid">
           <label>Standard: maximale Seiten pro Crawl <small>Schützt große Websites vor sehr langen Crawls. Pro Lauf kann der Wert angepasst werden.</small><input name="seoMaxPages" type="number" min="1" max="500" value="${s.seoMaxPages || 100}"></label>
@@ -6904,7 +6910,7 @@ function settingsPage() {
         <div class="buttonrow"><button type="button" class="ghost" id="testPageSpeed">PageSpeed API testen</button><span class="inline-status" id="pageSpeedStatus"></span></div>
       </section>
 
-      <section class="form-card"><div class="sectionhead"><div><span class="eyebrow">Browser / Playwright</span><h2>Synthetic Runner</h2></div><span class="pill ${s.browserRunnerConfigured ? 'ok' : ''}">${s.browserRunnerConfigured ? 'VERBUNDEN' : 'OPTIONAL'}</span></div>
+      <section data-settings="seo" class="form-card"><div class="sectionhead"><div><span class="eyebrow">Browser / Playwright</span><h2>Synthetic Runner</h2></div><span class="pill ${s.browserRunnerConfigured ? 'ok' : ''}">${s.browserRunnerConfigured ? 'VERBUNDEN' : 'OPTIONAL'}</span></div>
         <p class="lead">Der Browser Runner führt echte Chromium-Journeys, Formular-/Checkout-Checks und visuelle Regressionstests aus. Er läuft separat auf einem Host, der Chromium starten kann.</p>
         <div class="formgrid">
           <label class="span2">Browser Runner URL <small>Beispiel: <code>https://browser.example.com</code></small><input name="browserRunnerUrl" type="url" value="${esc(s.browserRunnerUrl || '')}" placeholder="https://browser.example.de"></label>
@@ -6953,7 +6959,7 @@ sudo bash runner/install-systemd.sh</code></pre></div>
         </details>
       </section>
 
-      <div class="sticky-save"><button type="submit">Einstellungen speichern</button><span id="configStatus"></span></div>
+      <div class="sticky-save"><button type="submit">Einstellungen speichern</button><span id="configStatus" role="status"></span></div>
     </form>
     <script>
     const form=document.getElementById('configForm');
@@ -6971,7 +6977,24 @@ sudo bash runner/install-systemd.sh</code></pre></div>
         seoMaxPages:Number(fd.get('seoMaxPages')),pageSpeedApiKey:fd.get('pageSpeedApiKey'),browserRunnerUrl:String(fd.get('browserRunnerUrl')||'').trim(),browserRunnerToken:String(fd.get('browserRunnerToken')||'')
       };
     }
-    form.onsubmit=async e=>{e.preventDefault();configStatus.textContent='Speichere…';const r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(payload())});const x=await r.json();configStatus.textContent=r.ok?'Gespeichert.':'Fehler: '+(x.message||x.error||JSON.stringify(x));if(r.ok){document.dispatchEvent(new CustomEvent('siteops:form-saved',{detail:'configForm'}));setTimeout(()=>location.reload(),500);}};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const button=form.querySelector('button[type=submit]');
+      if(button.disabled)return;
+      const body=JSON.stringify(payload());
+      button.disabled=true;button.setAttribute('aria-busy','true');
+      configStatus.textContent='Speichere …';
+      try{
+        const r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body});
+        const x=await r.json();
+        if(!r.ok){configStatus.textContent='Fehler: '+(x.message||x.error||'Bitte Eingaben prüfen.');return;}
+        if(body!==JSON.stringify(payload())){configStatus.textContent='Gespeichert. Neuere Änderungen sind noch offen.';return;}
+        configStatus.textContent='Gespeichert.';
+        document.dispatchEvent(new CustomEvent('siteops:form-saved',{detail:'configForm'}));
+        setTimeout(()=>{if(body===JSON.stringify(payload()))location.reload()},650);
+      }catch{configStatus.textContent='Speichern nicht bestätigt. Bitte Verbindung prüfen.'}
+      finally{button.disabled=false;button.removeAttribute('aria-busy')}
+    };
     testGitHub.onclick=async()=>{githubStatus.textContent='Prüfe…';const p=payload();const r=await fetch('/api/settings/github-test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({githubBackupRepo:p.githubBackupRepo,githubBackupToken:p.githubBackupToken,backupBranch:p.backupBranch})}),x=await r.json();githubStatus.textContent=r.ok?'✓ '+x.repository+' erreichbar und privat':'✗ '+(x.message||x.error||JSON.stringify(x));};
     testAlert.onclick=async()=>{alertStatus.textContent='Sende…';try{const r=await fetch('/api/settings/alert-test',{method:'POST'}),x=await r.json();const details=(x.deliveries||[]).map(d=>d.channel==='email'?(d.ok?'SMTP: vom Server angenommen'+(d.messageId?' ('+d.messageId+')':''):'SMTP: '+(d.error||d.code||'fehlgeschlagen')):(d.ok?'Webhook: bestätigt':'Webhook: '+(d.error||'fehlgeschlagen'))).join(' · ');alertStatus.textContent=(r.ok?'✓ ':'✗ ')+(details||x.message||x.error||'Kein Versandstatus verfügbar.');}catch(e){alertStatus.textContent='✗ SiteOps-Server nicht erreichbar.';}};
     testPageSpeed.onclick=async()=>{pageSpeedStatus.textContent='Prüfe…';const p=payload(),url=String(form.elements.namedItem('pageSpeedTestUrl')?.value||'').trim();const r=await fetch('/api/settings/pagespeed-test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pageSpeedApiKey:p.pageSpeedApiKey,url})}),x=await r.json();pageSpeedStatus.textContent=r.ok?'✓ '+x.url+' · Performance '+(x.result?.scores?.performance??'–')+' · SEO '+(x.result?.scores?.seo??'–'):'✗ '+(x.message||x.error||JSON.stringify(x));};
@@ -7899,15 +7922,16 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
     databaseError = null;
   try {
     if (initialize) {
+      await waitForDatabase(db);
       await migrate();
       await loadSavedConfig();
       databaseReady = true;
     }
   } catch (e) {
-    databaseError = String(e?.message || e);
-    console.error('database startup', e);
+    databaseError = 'Datenbankstart fehlgeschlagen';
+    console.error('database startup', { code: e?.code || 'DB_INIT_FAILED' });
   }
-  const app = Fastify({ logger: true, bodyLimit: 8 * 1024 * 1024 });
+  const app = Fastify({ logger: requestLogger, bodyLimit: 8 * 1024 * 1024 });
   if (routeObserver) app.addHook('onRoute', routeObserver);
   registerHttpActionGuard(app, { approvals: actionApprovals, state: approvalState, approvalMode: cfg.approvalMode });
   app.setErrorHandler((error, req, reply) => {
@@ -7918,6 +7942,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
       .code(status)
       .send({ error: detail.code, message: detail.message + ' ' + detail.next_action, fields: detail.fields });
   });
+  registerWorkspaceHttp(app, buildInfo.build, missingPage);
   const dashboardSessions = createDashboardSessions({
     q,
     baseUrl: () => cfg.publicBaseUrl,
@@ -7975,8 +8000,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
       port: cfg.port,
       database: { engine: 'mysql', ready: databaseReady, error: databaseError },
       backup: {
-        configured: Boolean(cfg.githubBackupRepo && cfg.githubBackupToken),
-        repository: cfg.githubBackupRepo || null
+        configured: Boolean(cfg.githubBackupRepo && cfg.githubBackupToken)
       },
       mcpAuth: { oauth: true, legacyBearer: Boolean(cfg.mcpToken), issuer: oauthIssuer() },
       baseUrl: cfg.publicBaseUrl,
@@ -8204,6 +8228,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
       oauthPublic ||
       (path === '/project-review' && req.method === 'GET') ||
       (path === '/project-review/read' && req.method === 'POST') ||
+      path === '/robots.txt' ||
       path === '/login' ||
       path === '/impressum' ||
       path === '/datenschutz' ||
@@ -8226,7 +8251,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
       actor: auth?.subject || null,
       clientId: auth?.clientId || null,
       method: req.method,
-      path,
+      path: req.routeOptions.url || 'unmatched',
       mcpTool: path === '/mcp' ? mcpToolFromBody(req.body) : null,
       statusCode: reply.statusCode,
       ip: req.ip
@@ -8238,7 +8263,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
   ])
     app.get(path, (_req, reply) => dashboardSessions.legalPage(reply, title));
   app.get('/login', (req, reply) => dashboardSessions.loginPage(req, reply));
-  app.post('/login', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, (req, reply) =>
+  app.post('/login', { bodyLimit: 65536, config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, (req, reply) =>
     dashboardSessions.loginSubmit(req, reply)
   );
   app.get('/logout', (req, reply) => dashboardSessions.logoutPage(req, reply));

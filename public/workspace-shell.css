@@ -276,8 +276,249 @@ body.siteops-workspace .ops-main .hub-dashboard .hub-box{padding:18px 20px}
 body.siteops-workspace #setupSteps button[aria-current]{background:var(--desk-soft)!important;color:var(--desk-blue)!important;border-color:var(--desk-blue)!important}
 body.siteops-workspace .ops-main #siteForm[hidden],body.siteops-workspace #siteForm [hidden]{display:none!important}
 @media(max-width:600px){#setupSteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#setupSteps button{font-size:13px;padding:8px 4px}}
-body.siteops-workspace .ops-main #siteForm .sticky-save{position:static}
+
 body.siteops-workspace #sharedProject{max-width:680px;margin:6vh auto;padding:clamp(16px,5vw,42px)}
 #reviewText{white-space:pre-wrap}
 #reviewDecisions button{background:var(--desk-blue);color:white;padding:12px 15px;border:none;border-radius:8px;margin:5px 0;cursor:pointer}
 #reviewDecisions button+button{background:var(--surface-subtle);color:var(--ink);border:1px solid var(--line)}
+
+/* SiteOps 2.3 • shared workspace surfaces and navigation */
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url(/assets/plex-latin.woff2) format("woff2");
+  font-display: swap;
+  font-weight: 100 700;
+}
+:root {
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --surface-page:#f3f6fa; --surface-subtle:#f5f8fc; --ink:#142944;
+  --ink-secondary:#425973; --ink-muted:#516980; --line:#dce4ef; --line-control:#a9bad0;
+  --positive:#107251; --warning:#925309; --danger:#af263e;
+  --radius-panel:12px; --radius-control:8px; --fs-meta: .8125rem;
+  --fs-title:clamp(1.6rem,2.4vw,2rem); --control-height:44px;
+  --workspace-rail:248px; --workspace-top:68px; --rail:#142940;
+  --duration-medium:200ms; --duration-slow:210ms;
+  --lift:0 2px 5px #11284a06,0 6px 16px #11284a03;
+}
+body.siteops-workspace {--desk-blue:var(--siteops-accent-strong);--desk-soft:var(--siteops-accent-soft)}
+body.siteops-workspace .siteops-content {
+  border:0; border-radius:0; margin:0; background:var(--surface-page); min-height:calc(100svh - var(--workspace-top));
+}
+body.siteops-workspace .siteops-shell {min-height:100svh}
+body.siteops-workspace .siteops-content>.ops-main {max-width:1512px}
+body.siteops-workspace .ops-main :is(section,.form-card,.ui-panel,.crm-panel):not(.ui-collection) {box-shadow:var(--lift)}
+body.siteops-workspace :is(button,input,select,textarea,.btn) {font-family:var(--font-ui);max-width:100%}
+body.siteops-workspace :is(button,.btn,summary,a,select) {scroll-margin-block:calc(var(--workspace-top) + 10px) 90px}
+body.siteops-workspace :is(button,.btn):not(:disabled){cursor:pointer}
+body.siteops-workspace :is(code,pre,kbd,time,.ui-meta,.siteops-build-sidebar,.health-summary) {font-variant-numeric:tabular-nums slashed-zero}
+body.siteops-workspace :is(button,.btn,.ops-top-new):active:not(:disabled) {scale:.97}
+body.siteops-workspace :is(.ops-nav-item,summary,button,.btn,.hub-item,.hub-stat,.ops-top-new) {
+  transition:background-color 150ms ease-in-out,color 150ms ease-in-out,scale 130ms ease-in-out;
+}
+body.siteops-workspace .ops-main :is(button,.btn,.button){min-height:44px;overflow-wrap:anywhere}
+body.siteops-workspace .ops-main :is(.callout,.ops-diagnosis,.ui-feedback){border:1px solid var(--line)}
+body.siteops-workspace .ops-main .ui-feedback strong{color:var(--warning)}
+body.siteops-workspace .siteops-topbar .ops-top-new {background:var(--siteops-accent);color:var(--siteops-on-accent);border:0;min-height:44px}
+body.siteops-workspace .siteops-topbar :is(.workspace-search-trigger,.hub-star){min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--surface-subtle);font-weight:500;justify-content:center}
+body.siteops-workspace .siteops-topbar .workspace-search-icon {display:grid;place-items:center}
+body.siteops-workspace .siteops-topbar .hub-star[aria-pressed=true] svg {fill:currentColor}
+.siteops-brand {font-size:23px;font-weight:650;letter-spacing:-.7px}
+.siteops-brand img {flex:none}
+.siteops-nav-chevron {display:grid;place-items:center}
+.siteops-nav-chevron svg{width:15px;height:15px}
+@media(min-width:901px){
+  body.siteops-workspace .siteops-topbar {padding-left:0;gap:clamp(24px,3vw,40px)}
+  body.siteops-workspace .siteops-topbar .siteops-brand {width:var(--workspace-rail);padding-left:25px;height:var(--workspace-top);background:var(--rail);color:#fff!important}
+  body.siteops-workspace .siteops-topbar .workspace-search-trigger {min-width:clamp(230px,23vw,370px)}
+}
+body.siteops-workspace #siteopsSidebar {
+  background:var(--rail)!important;border:0;padding:16px 14px;--line:#354b64;--ink-muted:#b1c2d7;
+  --ink-secondary:#dae5f4;--ink:#fff;--siteops-accent-strong:#bad6ff;
+}
+body.siteops-workspace #siteopsSidebar :is(details,summary,.ops-nav-item,.siteops-logout,button.ghost){
+  background:transparent!important;color:var(--ink-secondary)!important
+}
+body.siteops-workspace #siteopsSidebar :is(summary,.ops-nav-item,.siteops-logout,#toggleTheme){
+  min-height:44px;gap:12px;font-weight:500;line-height:1.35;
+}
+body.siteops-workspace #siteopsSidebar :is(summary,.ops-nav-item,.siteops-logout,#toggleTheme):hover{
+  background:#243c56!important;color:#fff!important
+}
+body.siteops-workspace #siteopsSidebar .ops-side-links .ops-nav-item.is-active{
+  background:#304d70!important;color:white!important;font-weight:600
+}
+body.siteops-workspace #siteopsSidebar .is-active .ops-nav-icon, #siteopsSidebar .is-section-active>summary svg {color:#abd2ff}
+body.siteops-workspace #siteopsSidebar .ops-nav-subitem {padding:8px 10px 8px 41px;margin:2px 0}
+#siteopsSidebar .ops-nav-subitem .ops-nav-icon {display:none}
+body.siteops-workspace #siteopsSidebar .ops-side-footer {display:grid;gap:4px;padding:12px 0 max(env(safe-area-inset-bottom),4px)}
+body.siteops-workspace #siteopsSidebar :is(#toggleTheme,.siteops-logout) {
+  display:flex;align-items:center;text-align:left;justify-content:flex-start;padding:8px 12px;font:500 14px var(--font-ui);
+  border:none;border-radius:var(--radius-control);
+}
+body.siteops-workspace #siteopsSidebar .siteops-build-sidebar {padding:6px 12px;overflow-wrap:anywhere;color:#b1c2d7}
+#toggleTheme i {margin-left:auto;width:32px;height:18px;border-radius:10px;padding:3px;background:#637b96}
+#toggleTheme i::before {content:'';display:block;width:12px;height:12px;border-radius:8px;background:white;transition:translate .2s ease-in-out}
+#toggleTheme[aria-pressed=true] i {background:#3877dd}
+#toggleTheme[aria-pressed=true] i::before {translate:14px}
+#toggleTheme:active i::before {scale:1.35 1}
+body.siteops-workspace #siteopsSidebar :focus-visible{outline:2px solid #bad6ff;outline-offset:1px}
+body.siteops-workspace .ops-main :is(.ui-tabs,.ops-site-tabs,.cms-workspace-nav) :focus-visible {outline-offset:-3px}
+body.siteops-workspace .ops-main :is(.ui-tabs,.ops-site-tabs,.cms-workspace-nav):not(.settings-tabs) {scroll-padding:12px}
+body.siteops-workspace .ops-main .settings-tabs {flex-wrap:wrap;gap:0 22px}
+body.siteops-workspace .ops-main .settings-tabs a {font-weight:500}
+body.siteops-workspace .ops-main [data-settings] {margin-top:0}
+body.siteops-workspace .ops-main [data-settings] .formgrid {gap:20px 24px}
+body.siteops-workspace .ops-main [data-settings] label {display:flex;flex-direction:column;align-items:stretch;gap:4px}
+body.siteops-workspace .ops-main [data-settings] label.check {flex-direction:row;align-items:center;gap:10px}
+body.siteops-workspace .ops-main [data-settings] label:not(.check)>*:last-child:not(small) {margin-top:auto}
+body.siteops-workspace .ops-main :is(#siteForm,#configForm) .sticky-save {
+  position:sticky;bottom:max(8px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;align-items:center;
+  gap:10px;z-index:5;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-panel);box-shadow:0 4px 18px #102e5112
+}
+body.siteops-workspace .ops-main #setupSteps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px}
+body.siteops-workspace .ops-main #setupSteps button {
+  position:relative;display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--line);font-size:14px;padding:8px;
+}
+#setupSteps button+button::before {content:'';position:absolute;right:100%;height:2px;width:17px;background:var(--line-control)}
+#setupSteps button:is([aria-current],.is-done)::before {background:var(--desk-blue)}
+#setupSteps button span{font-variant-numeric:tabular-nums}
+body.siteops-workspace .ops-main #setupSteps .is-done span{color:var(--positive)}
+#setupSteps .is-done span::after {content:' ✓'}
+body.siteops-workspace .ops-main .sync-action {display:inline-flex;align-items:center;justify-content:center;gap:8px}
+body.siteops-workspace .work-home .hub-head h2 {display:flex;align-items:center;gap:10px;font-size:18px;letter-spacing:-.025em}
+.work-home .hub-head svg {color:var(--ink-muted);flex:none;width:20px;height:20px}
+.work-home .hub-head a,.work-home .queue-more {min-height:44px;display:inline-flex;align-items:center;font-size:14px}
+.work-home .hub-head {margin:-6px 0 4px}
+.work-home .hub-item {min-height:56px;padding:14px 0;gap:10px}
+.work-home .hub-item strong,#fleetMetric>span {font-size:15px;font-weight:600}
+.work-home .hub-end {font-weight:500;font-size:14px;gap:4px;line-height:1.3}
+.work-home .hub-end svg {width:15px}
+.work-home .ui-status {font-weight:550;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.work-home .diagnosis-link .ui-status[data-tone=danger] {color:var(--danger);background:color-mix(in srgb,var(--danger) 8%,var(--surface));padding:4px 8px;border-radius:6px}
+.work-home .hub-item small {font-size:14px;font-weight:400}
+.work-home #homeRecent .hub-item {min-height:44px;padding:10px 0}
+.health-summary {display:grid;grid-template-columns:minmax(94px,40%) minmax(0,1fr);align-items:center;gap:clamp(14px,2vw,30px)}
+.health-summary .hub-stat {min-height:44px;gap:4px;flex-wrap:nowrap}
+.health-summary .hub-stat i {margin-right:7px}
+.health-ring {position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;max-width:158px;justify-self:center}
+.health-ring i {position:absolute;inset:3%;border-radius:50%;mask:radial-gradient(closest-side,transparent 81%,#000 82%)}
+.health-ring span {color:var(--ink-muted);font-size:13px;font-weight:500;text-align:center;line-height:1.3}
+.health-ring b {display:block;font-size:clamp(22px,2.4vw,32px);color:var(--ink);font-weight:600}
+body.siteops-workspace .ops-main #websiteCollection {background:var(--surface);padding:20px 24px;border:1px solid var(--line);box-shadow:var(--lift)}
+#websiteFilters :is(input,select) {width:100%;min-height:44px}
+#websiteCollection .ui-data-table tr:hover td {background:var(--surface-subtle)}
+body.siteops-workspace .ops-main #websiteCollection th{background:var(--surface-subtle);font-size:13px;color:var(--ink-secondary)}
+#websiteCollection .ui-row-action {display:inline-flex;align-items:center;min-height:44px;gap:6px;font-weight:550}
+#websiteCollection .ui-identity {font-size:16px}
+#websiteRows small {overflow-wrap:anywhere}
+body.siteops-workspace .ops-main #websiteCollection .ui-status {font-weight:550;white-space:normal}
+#websiteCollection[aria-busy=true] .tablewrap {opacity:.55}
+body.siteops-workspace .ops-main :is(button,.btn)[aria-busy=true] {position:relative;cursor:progress;overflow:hidden}
+body.siteops-workspace .ops-main :is(button,.btn)[aria-busy=true]::after {
+  content:'';position:absolute;inset:auto 0 0;height:3px;background:currentColor;animation:busy-bar 1s ease-in-out infinite;
+}
+#fleetMetric[aria-busy=true] strong {background:var(--line);border-radius:5px;width:50px;color:transparent;animation:waiting 1.2s ease-in-out infinite alternate}
+body.siteops-workspace .ops-main :is(.ui-empty,.ui-feedback) {padding:18px}
+body.siteops-workspace .ops-main .ui-empty p:last-child {margin-bottom:0}
+#crmRoot .crm-task-card.is-dragging {rotate:-2deg;box-shadow:0 8px 22px #14294028}
+#crmRoot [data-lane].drop-target {outline:2px solid var(--desk-blue);outline-offset:-2px}
+body.siteops-workspace .ops-main .ops-site-tabs,body.siteops-workspace .ops-main .ui-tabs {position:relative}
+body.siteops-workspace .ops-main nav.gliding :is(a,button)[aria-current=page],
+body.siteops-workspace .ops-main nav.gliding button[aria-selected=true]{border-bottom-color:transparent}
+nav.gliding::after {content:'';position:absolute;left:0;bottom:0;height:3px;border-radius:3px;background:var(--desk-blue);
+  width:var(--tab-width);transform:translate(var(--tab-left),var(--tab-top));pointer-events:none;transition:transform .19s ease-in-out,width .17s ease-in-out}
+@media(max-width:1100px){
+  .work-home .hub-grid {grid-template-columns:minmax(0,1fr)}
+  .work-home .hub-grid>div {display:contents}
+  .work-home .hub-box:has(.health-summary) {grid-row:2}
+  .health-summary {grid-template-columns:minmax(94px,32%) 1fr}
+}
+@media(max-width:720px){
+  body.siteops-workspace .ops-main #setupSteps{gap:6px}
+  body.siteops-workspace .ops-main #setupSteps button {font-size:clamp(11px,3.2vw,14px);padding:4px 0;flex-direction:column;gap:4px}
+  #setupSteps button+button::before {width:7px}
+  body.siteops-workspace .ops-main #websiteCollection{padding:14px}
+  body.siteops-workspace .ops-main form.ui-toolbar {gap:12px}
+  body.siteops-workspace .ops-main :is(input:not([type=checkbox]):not([type=radio]),select,textarea){font-size:16px}
+  body.siteops-workspace .ops-main .settings-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px}
+  body.siteops-workspace .ops-main .settings-tabs a {font-size:13px;justify-content:center}
+  body.siteops-workspace .ops-main .ops-site-tabs a {justify-content:center}
+  .work-home .hub-head a {font-size:13px}
+  .work-home .hub-head {gap:0 8px}
+  .work-home .diagnosis-link>span:first-child {flex-basis:100%}
+  .work-home .hub-item .hub-end {margin-left:auto}
+  .health-summary {grid-template-columns:36% minmax(0,1fr)}
+  .health-ring span {font-size:12px}
+  body.siteops-workspace .ops-main .ui-page-heading:has(.sync-action) {display:grid;grid-template-columns:1fr 44px;align-items:center;gap:8px}
+  body.siteops-workspace .ops-main .sync-action {width:44px;padding:0}
+  .sync-action span {display:none}
+}
+@media(max-width:600px){
+  body.siteops-workspace .siteops-topbar .ops-top-new.is-add:not([hidden]) {display:flex;width:44px;font-size:0;padding:0}
+  .siteops-topbar .ops-top-new.is-add:before {content:'+';font-size:24px;line-height:1}
+  body.siteops-workspace .ops-main #websiteCollection .ui-pagination button {font-size:13px;padding:6px 9px}
+  #websiteRange{font-size:12px;text-align:center}
+  body.siteops-workspace .ops-main #websiteCollection .ui-data-table .ui-row-action {padding:0 12px;border-radius:8px;background:var(--desk-soft);color:var(--desk-blue)}
+  #websiteFilters label {min-width:0}
+  body.siteops-workspace .ops-main #websiteCollection #websiteFilters button {grid-column:1/-1}
+  .siteops-workspace .ops-main #websiteCollection .tablewrap {overflow:visible}
+  body.siteops-workspace .ops-main .site-monitor-control button {white-space:normal}
+}
+@media(max-width:365px){
+  .siteops-brand img {width:28px;height:28px}
+  .siteops-brand {font-size:18px;gap:6px}
+  .siteops-workspace .work-home .hub-head h2 {font-size:16px}
+  .work-home .hub-head h2 svg {display:none}
+}
+@keyframes waiting {to{opacity:.45}}
+@keyframes busy-bar {0%{translate:-100%}100%{translate:100%}}
+@keyframes appear {from{opacity:0;translate:0 4px}}
+@keyframes success-pulse {35%{background-color:var(--desk-soft)}}
+@keyframes mode-wipe {from{clip-path:circle(0 at var(--mode-origin))}to{clip-path:circle(150vmax at var(--mode-origin))}}
+@media(prefers-reduced-motion:no-preference){
+  ::view-transition-old(root){animation:none}
+  ::view-transition-new(root){animation:mode-wipe .34s ease-in-out}
+  .ui-empty,.siteops-nav-group[open]>.siteops-nav-children {animation:appear .18s ease-in-out}
+  .work-home .hub-box {animation:appear .16s ease-in-out backwards}
+  .work-home .hub-box:nth-child(2){animation-delay:30ms}
+  .work-home .hub-box:nth-child(3){animation-delay:60ms}
+  .siteops-workspace .save-confirmed {animation:success-pulse .5s ease-in-out}
+}
+@media(prefers-reduced-motion:reduce){
+  .siteops-workspace *,.siteops-workspace *::after,.siteops-workspace *::before {transition-duration:0s!important;animation:none!important;scroll-behavior:auto!important}
+}
+
+body.siteops-workspace #crmRoot .crm-filter-label {color:var(--ink-secondary)}
+body.siteops-workspace .ui-action-dialog button:not(.ghost){background:var(--siteops-accent);color:var(--siteops-on-accent)}
+body.siteops-workspace .ui-action-dialog .actions {flex-wrap:wrap}
+body.siteops-workspace .ops-main button[data-hold-delete] {
+  background:#a3223a;color:white;border:1px solid #8a1f33;position:relative;isolation:isolate;
+  overflow:hidden;user-select:none;touch-action:none;-webkit-touch-callout:none;
+}
+button[data-hold-delete]::before {content:'';position:absolute;inset:0;background:#72162a;z-index:-1;scale:0 1;transform-origin:left}
+button[data-hold-delete].holding::before {scale:1;transition:scale 1s linear}
+@media(prefers-reduced-motion:reduce){button[data-hold-delete].holding {outline:3px solid var(--danger)}}
+@media(prefers-reduced-motion:no-preference) {
+  .siteops-workspace dialog[open]:not(.workspace-search-dialog) {animation:open-dialog .16s ease-out}
+}
+@keyframes open-dialog {from{translate:0 5px;scale:.99}}
+@media(max-width:500px){
+  .work-home .hub-head h2 svg {display:none}
+  body.siteops-workspace .work-home .hub-head h2 {font-size:16px}
+}
+.ui-summary progress {width:100%;height:8px;display:block;margin-top:8px;accent-color:var(--desk-blue)}
+#aiWarnings:not(:empty) {padding:14px 18px;font-weight:550;margin-bottom:16px;border:1px solid currentColor;color:var(--warning);border-radius:var(--radius-control)}
+.notice-stack {position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:16px;z-index:101;display:grid;justify-items:end;gap:6px;max-width:calc(100vw - 32px)}
+body .notice-stack button.ops-toast {position:static;text-align:left;background:#142940;color:white;min-height:44px;box-shadow:0 6px 20px #14294022;overflow-wrap:anywhere}
+body .notice-stack button.ops-toast.is-error {background:#9e2136}
+.notice-stack:not(:hover,:focus-within) button:not(:last-child) {max-height:46px;max-width:min(420px,90%);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.siteops-workspace .ops-main :is(input,textarea,select){scroll-margin-block:calc(var(--workspace-top) + 10px) 118px}
+body.siteops-workspace .ops-main #aiLimitsForm {max-width:none;padding:0;border:0;box-shadow:none;background:transparent}
+body.siteops-workspace .ops-main .ai-summary dd {font-size:clamp(17px,1.8vw,25px);overflow-wrap:anywhere}
+body.siteops-workspace .ops-main .ai-log td {white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){
+  .ai-log [data-label]::before {content:attr(data-label);font-weight:600;display:block;font-size:13px;color:var(--ink-secondary)}
+  .ai-log .table-sub {white-space:normal}
+  .siteops-workspace .ai-summary>div {padding:0 10px}
+  .siteops-workspace .ai-summary dt {line-height:1.35}
+}
