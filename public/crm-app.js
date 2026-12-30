@@ -498,6 +498,42 @@
         (!e.invoice_id&&!e.started_at?button('✕','delete-time','data-id="'+e.id+'" aria-label="Eintrag löschen"','crm-btn-text'):'')+'</td></tr>').join('')+
       '</tbody></table></div>'+(entries.length?'':'<div class="crm-empty">'+(state.timeCustomerFilter||state.timeProjectFilter?'Keine Zeitbuchungen für diese Auswahl.':'Noch keine Zeitbuchungen.')+'</div>');
   }
+  let lagentoPayload=null, lagentoCustomer='', lagentoDraft='', lagentoBusy=false;
+  function acceptLagentoPayload(payload){
+    if(!payload||payload.format!=='lagentools-siteops-v1'||payload.customer!=='Lagento'||
+       !Number.isInteger(payload.hourly_cents)||payload.hourly_cents<1||payload.hourly_cents>9999999||
+       !Array.isArray(payload.entries)||!payload.entries.length||payload.entries.length>500||
+       payload.entries.some(e=>!e||typeof e.source_id!=='string'||!/^[1-9][0-9]{0,18}$/.test(e.source_id)||
+         typeof e.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.day)||
+         !Number.isInteger(e.minutes)||e.minutes<1||e.minutes>10080||
+         typeof e.description!=='string'||!e.description.trim()||e.description.length>300))
+      throw Error('Keine gültige LagenTOOLS-Importdatei.');
+    if(new Set(payload.entries.map(e=>e.source_id)).size!==payload.entries.length)
+      throw Error('Doppelte Quell-IDs in der Importdatei.');
+    lagentoPayload=payload;lagentoCustomer='';lagentoDraft='';
+    render();
+  }
+  function lagentoImportPanel(){
+    const available=state.customers.filter(c=>c.active&&/^lagento(?:\b|$)/i.test(c.name.trim()));
+    if(!available.some(c=>c.id===lagentoCustomer))lagentoCustomer=available.length===1?available[0].id:'';
+    const drafts=state.invoices.filter(i=>i.customer_id===lagentoCustomer&&i.status==='draft');
+    if(lagentoDraft&&!drafts.some(i=>i.id===lagentoDraft))lagentoDraft='';
+    const p=lagentoPayload;
+    const minutes=p?p.entries.reduce((n,e)=>n+e.minutes,0):0;
+    const net=p?p.entries.reduce((n,e)=>n+Math.round(e.minutes*p.hourly_cents/60),0):0;
+    return '<section class="crm-panel"><div class="crm-panel-head"><h2>LagenTOOLS-Zeiten übernehmen</h2><p>Erstelle einen neuen Entwurf oder ergänze einen vorhandenen Lagento-Entwurf. Bereits zugeordnete Zeiten werden übersprungen.</p></div>'+
+      '<label class="crm-field"><span>Importdatei (JSON)</span><input id="crmLagentoFile" type="file" accept=".json,application/json" '+(lagentoBusy?'disabled':'')+'></label>'+
+      (p?'<div class="crm-form-cols"><label class="crm-field"><span>Kunde</span>'+
+        select('customer_id',[['','Bitte wählen'],...available.map(c=>[c.id,c.name])],lagentoCustomer,'id="crmLagentoCustomer" '+(lagentoBusy?'disabled':''))+'</label>'+
+        '<label class="crm-field"><span>Rechnungsentwurf</span>'+select('draft_id',[['','Neuen Entwurf erstellen'],...drafts.map(i=>[i.id,day(i.service_from)+' – '+day(i.service_to)+' · '+eur(i.net_cents)+' netto'])],lagentoDraft,'id="crmLagentoDraft" '+(lagentoBusy?'disabled':''))+'</label></div>'+
+        '<p><strong>'+p.entries.length+' Zeiten · '+(minutes/60).toLocaleString('de-DE',{maximumFractionDigits:2})+' Std. · '+eur(net)+' netto</strong> · '+eur(p.hourly_cents)+' / Std.</p>'+
+        '<div class="crm-table-wrap"><table class="crm-table"><thead><tr><th>Datum</th><th>Leistung</th><th>Minuten</th></tr></thead><tbody>'+
+        p.entries.slice(0,8).map(e=>'<tr><td>'+esc(e.day)+'</td><td>'+esc(e.description)+'</td><td>'+e.minutes+'</td></tr>').join('')+
+        '</tbody></table></div>'+(p.entries.length>8?'<p class="crm-muted">'+(p.entries.length-8)+' weitere ausgewählte Einträge.</p>':'')+
+        '<p class="crm-muted">Bitte manuell bereits abgerechnete Zeiten ausschließen. Es wird keine Rechnung ausgestellt oder versendet.</p>'+
+        '<div class="crm-panel-foot">'+button(lagentoBusy?'Übernahme läuft …':'Zeiten in Entwurf übernehmen','lagento-import',lagentoCustomer&&!lagentoBusy?'':'disabled','crm-btn-primary')+
+        button('Auswahl verwerfen','lagento-clear',lagentoBusy?'disabled':'','crm-btn-ghost')+'</div>':'')+'</section>';
+  }
   function invoicePage(){
     const customerId=state.invoiceCustomer||state.customers[0]?.id||'';
     const from=state.invoiceFrom||today().slice(0,8)+'01';
@@ -506,6 +542,7 @@
     const invoices=state.invoices.filter(i=>!state.invoiceCustomer||i.customer_id===state.invoiceCustomer);
     const options=customerOptions();
     return heading('ABRECHNUNG','Rechnungen','Zeitbuchungen abrechnen, versenden und Zahlungseingänge nachhalten.')+
+      lagentoImportPanel()+
       '<section class="crm-panel"><div class="crm-panel-head"><h2>Rechnung vorbereiten</h2><p>Wähle Kunde, Zeitraum und die abrechenbaren Zeiten aus.</p></div>'+
       '<div class="crm-form-cols"><label class="crm-field"><span>Kunde</span>'+select('customer_id',options,customerId,'id="crmInvoiceCustomer"')+'</label>'+
       field('Von','from',from,'id="crmInvoiceFrom" type="date"')+
@@ -929,6 +966,21 @@
         await window.siteopsMotion?.collapse(source.closest('tr'));
         await reloadAfterChange(currentRoute().section==='project');notice('Zeitbuchung gelöscht.');break;
       }
+      case 'lagento-clear':{lagentoPayload=null;lagentoCustomer='';lagentoDraft='';render();break;}
+      case 'lagento-import':{
+        if(lagentoBusy||!lagentoPayload||!lagentoCustomer)return;
+        lagentoBusy=true;render();
+        try{
+          const result=await api('/api/billing/lagentools-import','POST',{customer_id:lagentoCustomer,draft_id:lagentoDraft||null,payload:lagentoPayload});
+          lagentoPayload=null;lagentoDraft='';state.invoiceCustomer=lagentoCustomer;
+          await reloadAfterChange();
+          const invoice=state.invoices.find(i=>i.id===result.invoice_id);
+          if(invoice?.status==='draft')await invoiceModal(invoice.id);
+          notice(result.imported+' Zeiten übernommen, '+result.skipped+' bereits zugeordnet.');
+        }catch(error){notice('Übernahme nicht bestätigt. Auswahl bleibt erhalten; erneute Übernahme ist durch Quell-IDs abgesichert. '+userError(error),true);}
+        finally{lagentoBusy=false;render();}
+        break;
+      }
       case 'draft-invoice':{
         const ids=[...document.querySelectorAll('[data-bill-entry]:checked')].map(i=>i.dataset.billEntry);
         const customerId=state.invoiceCustomer||state.customers[0]?.id;
@@ -1116,6 +1168,19 @@
   });
   root.addEventListener('change',event=>{
     const target=event.target;
+    if(target.id==='crmLagentoFile'){
+      const file=target.files?.[0];
+      if(file)void (async()=>{
+        try{
+          if(file.size>512*1024)throw Error('Importdatei ist zu groß.');
+          acceptLagentoPayload(JSON.parse(await file.text()));
+          notice('Importdatei geladen. Bitte Zeiten prüfen.');
+        }catch(error){notice(userError(error),true);}
+      })();
+      return;
+    }
+    if(target.id==='crmLagentoCustomer'){lagentoCustomer=target.value;lagentoDraft='';render();return;}
+    if(target.id==='crmLagentoDraft'){lagentoDraft=target.value;return;}
     if(target.matches('[data-status-select]')){
       const card=target.closest('[data-task-id]');
       if(card)void persistMove(card.dataset.taskId,target.value);
@@ -1291,5 +1356,24 @@
     dom('<div class="crm-empty is-error"><h2>Workspace konnte nicht geladen werden</h2><p>'+esc(userError(error))+'</p>'+
     button('Erneut versuchen','reload-workspace','','crm-btn-primary')+'</div>');
   });
+  // No ticket data in URLs, storage or cross-origin fetches. Handshake is limited
+  // to the dedicated Lagento instance and the actual opener. SiteOps session is required.
+  if(new URLSearchParams(location.search).get('lagentools')==='1'&&window.opener){
+    const origin='https://lagento.lorzen.de', opener=window.opener;
+    const ready=()=>opener.postMessage({type:'lagentools-billing-ready'},origin);
+    const interval=setInterval(ready,1000);
+    const timeout=setTimeout(()=>{clearInterval(interval);window.removeEventListener('message',receive);},120000);
+    function receive(event){
+      if(event.origin!==origin||event.source!==opener||event.data?.type!=='lagentools-billing-data')return;
+      try{
+        acceptLagentoPayload(event.data.payload);
+        opener.postMessage({type:'lagentools-billing-received'},origin);
+        history.replaceState({},'',location.pathname);
+        notice('Ausgewählte Zeiten empfangen. Bitte Entwurf prüfen.');
+      }catch(error){notice(userError(error),true);}
+      clearInterval(interval);clearTimeout(timeout);window.removeEventListener('message',receive);
+    }
+    window.addEventListener('message',receive);ready();
+  }
   setInterval(updateTimer,1000);
 })();
