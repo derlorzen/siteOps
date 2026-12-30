@@ -1304,7 +1304,8 @@ SiteOps uses live/source hashes to detect conflicting edits. Create a fresh prev
 
 ```text
 .
-├── app.mjs
+├── app.mjs            entry point only
+├── modules/           one folder per area, see docs/ARCHITEKTUR.md
 ├── schema.sql
 ├── migrations/
 │   ├── 0001_init.sql

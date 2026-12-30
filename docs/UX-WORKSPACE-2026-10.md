@@ -36,4 +36,4 @@ Einfache lokale Bearbeitung bleibt direkt. Externe, finanzielle, kostenpflichtig
 
 Der Produkttest verwendet tatsächliche Serverrenderer bei 360, 390, 768, 1280 und 1440px. Mobil und Desktop erhalten zusätzlich axe-Prüfungen sowie Klick- und Tastaturabläufe. Simulierte Providerantworten bestätigen keine reale Verbindung oder vollständige WCAG-Konformität.
 
-Neue fachliche API-Routen benötigen einen Eintrag in `lib/ui-capabilities.json`, einen vorhandenen MCP-Adapter oder eine konkrete begründete Ausnahme. Der Abdeckungstest und die generierte Matrix zeigen Abweichungen.
+Neue fachliche API-Routen benötigen eine Angabe an der Route (`lib/capability-route.mjs`), einen vorhandenen MCP-Adapter oder eine konkrete begründete Ausnahme. Der Abdeckungstest und die generierte Matrix zeigen Abweichungen.

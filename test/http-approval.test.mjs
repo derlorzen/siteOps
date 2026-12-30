@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
-import { registerHttpActionGuard, needsHttpApproval } from '../lib/http-action-guard.mjs';
+import { capability, dashboardOnly } from '../lib/capability-route.mjs';
+import { registerHttpActionGuard } from '../lib/http-action-guard.mjs';
 
 test('REST and MCP share the approval service; direct critical requests cannot bypass it', async t => {
   const app = Fastify();
@@ -25,7 +26,7 @@ test('REST and MCP share the approval service; direct critical requests cannot b
       }
     }
   });
-  app.post('/api/previews/:id/apply', () => {
+  app.post('/api/previews/:id/apply', capability('change_apply'), () => {
     writes++;
     return { verified: true };
   });
@@ -59,20 +60,39 @@ test('REST and MCP share the approval service; direct critical requests cannot b
   assert.equal(writes, 1);
   assert.deepEqual(consumed.args, prepared.args);
 });
-test('local edits stay direct while external changes and paid operations require review', () => {
-  for (const [method, path] of [
-    ['POST', '/api/video-suite/chat'],
-    ['POST', '/api/video-studio/jobs/id/render'],
-    ['DELETE', '/api/hosting/allinkl/accounts/id/dns/record'],
-    ['POST', '/api/coolify/commands/run'],
-    ['POST', '/api/lorzcms/installations']
+test('the declaration at the route decides; an undeclared change needs approval', async t => {
+  const app = Fastify();
+  t.after(() => app.close());
+  app.addHook('onRequest', async req => {
+    req.siteopsAuth = { type: 'dashboard_session', subject: 'owner' };
+  });
+  registerHttpActionGuard(app, {
+    state: async () => ({}),
+    approvals: { prepare: async () => ({ id: 'approval' }) },
+    toolNeedsApproval: name => ({ harmless: false, critical: true })[name]
+  });
+  const done = async () => ({ done: true });
+  app.post('/api/harmless', capability('harmless'), done);
+  app.post('/api/critical', capability('critical'), done);
+  app.post('/api/both', capability(['harmless', 'critical']), done);
+  app.post('/api/unknown-tool', capability('renamed'), done);
+  app.post('/api/undeclared', done);
+  app.get('/api/undeclared', done);
+  app.post('/api/personal', dashboardOnly('Test'), done);
+  app.post('/api/personal-critical', dashboardOnly('Test', { approval: true }), done);
+  app.post('/login', done);
+  const status = async (url, method = 'POST') => (await app.inject({ method, url })).statusCode;
+  for (const url of ['/api/harmless', '/api/personal', '/login']) assert.equal(await status(url), 200, url);
+  for (const url of [
+    '/api/critical',
+    '/api/both',
+    '/api/unknown-tool',
+    '/api/undeclared',
+    '/api/personal-critical',
+    '/api/%63ritical',
+    '/api/critical?x=1'
   ])
-    assert.equal(needsHttpApproval(method, path), true, path);
-  for (const [method, path] of [
-    ['PATCH', '/api/billing/tasks/id'],
-    ['POST', '/api/billing/timer/start'],
-    ['GET', '/api/sites'],
-    ['POST', '/api/mcp/self-test']
-  ])
-    assert.equal(needsHttpApproval(method, path), false, path);
+    assert.equal(await status(url), 428, url);
+  assert.equal(await status('/api/undeclared', 'GET'), 200);
+  assert.equal(await status('/api/missing'), 404);
 });

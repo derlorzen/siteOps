@@ -31,12 +31,15 @@ test(
         .send(await readFile(new URL('../public/' + req.params.file, import.meta.url), 'utf8'))
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
-    t.after(() => app.close());
     const browser = await chromium.launch({
       headless: true,
       executablePath: process.env.SUITE_CHROMIUM_EXECUTABLE || undefined
     });
-    t.after(() => browser.close());
+    // Browser first: the server waits for connections that Chromium still holds open.
+    t.after(async () => {
+      await browser.close();
+      await app.close();
+    });
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

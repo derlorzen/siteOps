@@ -5,6 +5,7 @@ import { createAllInklSslService } from '../lib/allinkl-ssl.mjs';
 import { createCoolifyService } from '../lib/coolify.mjs';
 import { createCmsController } from '../lib/lorzcms.mjs';
 import { createFleet } from '../lib/lorzobase.mjs';
+import { createScheduler } from '../lib/scheduler.mjs';
 import { createInventory } from '../lib/lorzobase-inventory.mjs';
 import { createLorzoBaseMonitor } from '../lib/lorzobase-monitor.mjs';
 
@@ -33,12 +34,16 @@ export async function checkWorkerLocks() {
   const shared = { db, locks, q, encrypt: x => x, decrypt: x => x };
   const ssl = createAllInklSslService({ ...shared, allInklService: {} });
   const fleet = createFleet({ ...shared, storeSetting: async () => {}, inventory: '', release: async () => null });
+  const workers = [fleet.monitor.worker, createCoolifyService(shared).worker, createCmsController(shared).worker];
+  const scheduler = createScheduler({
+    locks,
+    log: { info() {}, error: (...text) => assert.fail(JSON.stringify(text)) }
+  });
+  for (const worker of workers) scheduler.add(worker);
   let timer;
   try {
     const work = Promise.all([
-      fleet.monitor.tick(),
-      createCoolifyService(shared).tick(),
-      createCmsController(shared).tick(),
+      ...workers.map(worker => scheduler.run(worker.name)),
       ...['a', 'b', 'c', 'd', 'e', 'f'].map(name => ssl.issue(name + '.example.org').catch(() => {}))
     ]);
     const timeout = new Promise((_, reject) => {
@@ -148,13 +153,23 @@ export async function checkLorzoBaseMysql(db) {
     assert.equal(history.averageMs, 40);
 
     // Another SiteOps process holds the lock: no second round of checks or mails.
+    const locked = createScheduler({ locks: db });
+    locked.add(monitor.worker);
     const other = await db.getConnection();
     try {
       await other.query("SELECT GET_LOCK('siteops:lorzobase-monitor',0)");
       const [[count]] = await db.query('SELECT COUNT(*) n FROM lorzobase_checks');
-      await after(5 * MINUTE);
+      clock += 5 * MINUTE;
+      await locked.run(monitor.worker.name);
       const [[unchanged]] = await db.query('SELECT COUNT(*) n FROM lorzobase_checks');
       assert.equal(unchanged.n, count.n);
+      await other.query("SELECT RELEASE_LOCK('siteops:lorzobase-monitor')");
+      await locked.run(monitor.worker.name);
+      const [[continued]] = await db.query('SELECT COUNT(*) n FROM lorzobase_checks');
+      assert.ok(continued.n > count.n);
+      // The round gave its lock back.
+      const [[free]] = await other.query("SELECT IS_FREE_LOCK('siteops:lorzobase-monitor') n");
+      assert.equal(free.n, 1);
     } finally {
       await other.query("SELECT RELEASE_LOCK('siteops:lorzobase-monitor')");
       other.release();

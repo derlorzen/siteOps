@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as z from 'zod/v4';
-import { createCapabilityRegistry, publicError, toolResult, capabilityPolicy } from '../lib/capability-registry.mjs';
+import {
+  READ,
+  createCapabilityRegistry,
+  publicError,
+  toolResult,
+  capabilityPolicy
+} from '../lib/capability-registry.mjs';
 import { createActionApprovals } from '../lib/action-approvals.mjs';
 
 test('read-only annotations cannot authorize an unknown operation; writes fail closed', async () => {
@@ -40,7 +46,7 @@ test('tool failures stay failures, redact provider details and carry machine-rea
       tools[name] = run;
     }
   });
-  server.registerTool('site_get', { inputSchema: z.object({ site: z.string() }) }, async () => {
+  server.registerTool('site_get', { inputSchema: z.object({ site: z.string() }), _siteops: READ }, async () => {
     throw Object.assign(Error('password=super-secret'), { statusCode: 502 });
   });
   const result = await tools.site_get({ site: 'studio' });

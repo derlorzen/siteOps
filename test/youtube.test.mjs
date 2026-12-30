@@ -505,7 +505,7 @@ test('YouTube settings/OAuth use dashboard sessions and reject unauthenticated, 
         return { accounts: [], return_to: '/youtube' };
       }
     },
-    { page: () => '', render: () => '', origin: () => 'https://siteops.test', worker: { stop: () => {} } }
+    { page: () => '', render: () => '', origin: () => 'https://siteops.test' }
   );
   assert.equal((await app.inject('/api/youtube/status')).statusCode, 401);
   assert.equal(

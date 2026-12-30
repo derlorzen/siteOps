@@ -43,10 +43,10 @@ test('reject malformed or injected colors with no database writes', async () => 
 test('theme routes enforce JSON, same origin and same-site fetch policy', async () => {
   const handlers = {};
   const app = {
-    get(path, handler) {
+    get(path, _options, handler) {
       handlers['GET ' + path] = handler;
     },
-    put(path, handler) {
+    put(path, _options, handler) {
       handlers['PUT ' + path] = handler;
     }
   };

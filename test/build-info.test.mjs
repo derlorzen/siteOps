@@ -5,11 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
 import { resolveBuildInfo } from '../lib/build-info.mjs';
+import { applicationSource } from './helpers/application-source.mjs';
 
 async function fixture(run) {
   const root = await mkdtemp(join(tmpdir(), 'siteops-build-'));
   try {
-    for (const directory of ['lib', 'public', 'migrations', 'packages/lorzcms-core']) {
+    for (const directory of ['modules', 'lib', 'public', 'migrations', 'packages/lorzcms-core']) {
       await mkdir(join(root, directory), { recursive: true });
     }
     for (const file of ['app.mjs', 'package-lock.json', 'schema.sql']) await writeFile(join(root, file), 'base');
@@ -59,7 +60,7 @@ test('can read Git commit from checked-out repository metadata', async () => {
 });
 
 test('a shared, no-store build endpoint and footer are available on all workspace pages', async () => {
-  const app = await readFile(new URL('../app.mjs', import.meta.url), 'utf8');
+  const app = await applicationSource();
   const footer = await readFile(new URL('../public/build-footer.js', import.meta.url), 'utf8');
   const styles = await readFile(new URL('../public/build-footer.css', import.meta.url), 'utf8');
   assert.doesNotThrow(() => new Script(footer));

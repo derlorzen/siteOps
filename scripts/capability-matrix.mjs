@@ -1,6 +1,9 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { routeNeedsApproval } from '../lib/capability-route.mjs';
 process.env.SITEOPS_TEST_NO_AUTOSTART = '1';
+// The matrix describes the approval boundary itself, also where direct mode lifts it.
+process.env.SITEOPS_APPROVAL_MODE = 'required';
 
 export async function collectCapabilities() {
   const { buildApplication, mcpServer, db } = await import('../app.mjs');
@@ -9,24 +12,21 @@ export async function collectCapabilities() {
     initialize: false,
     routeObserver: route => {
       if (route.url.startsWith('/api/') && route.method !== 'HEAD')
-        routes.push({ method: route.method, path: route.url });
+        routes.push({ method: route.method, path: route.url, siteops: route.config?.siteops });
     }
   });
   try {
     const tools = mcpServer().siteopsCapabilities();
-    const bindings = JSON.parse(await readFile(new URL('../lib/ui-capabilities.json', import.meta.url), 'utf8'));
     const byName = new Map(tools.map(tool => [tool.name, tool]));
     const missing = [],
-      rows = routes.map(route => {
-        const key = route.method + ' ' + route.path,
-          entry = bindings[key];
+      rows = routes.map(({ siteops: entry, ...route }) => {
+        const key = route.method + ' ' + route.path;
         if (!entry) {
           missing.push(key);
           return { ...route, status: 'missing', tools: [] };
         }
         for (const tool of entry.tools) if (!byName.has(tool)) missing.push(key + ' → ' + tool);
-        if (!entry.tools.length && (!entry.reason || entry.status !== 'ui_only'))
-          missing.push(key + ' → unreviewed exception');
+        if (!entry.tools.length && !entry.reason) missing.push(key + ' → unreviewed exception');
         const mapped = entry.tools.map(name => byName.get(name)).filter(Boolean);
         return {
           ...route,
@@ -41,13 +41,17 @@ export async function collectCapabilities() {
               : ['GET', 'HEAD'].includes(route.method)
                 ? 'read'
                 : 'write',
-          approval: mapped.some(tool => tool.approval),
-          status: entry.status || 'mapped',
+          approval:
+            !['GET', 'HEAD'].includes(route.method) &&
+            routeNeedsApproval(entry, {
+              approvalMode: 'required',
+              toolNeedsApproval: name => byName.get(name)?.approval
+            }),
+          status: entry.tools.length ? 'mapped' : 'ui_only',
           reason: entry.reason || ''
         };
       });
-    const stale = Object.keys(bindings).filter(key => !routes.some(route => key === route.method + ' ' + route.path));
-    return { rows, tools, missing, stale };
+    return { rows, tools, missing };
   } finally {
     await app.close();
     await db.end();
@@ -59,17 +63,16 @@ const cell = value =>
     .replaceAll('\n', ' ');
 async function generate() {
   const data = await collectCapabilities();
-  if (data.missing.length || data.stale.length)
-    throw Error('Capability registry drift:\n' + [...data.missing, ...data.stale.map(x => 'stale: ' + x)].join('\n'));
+  if (data.missing.length) throw Error('Routes without a valid declaration:\n' + data.missing.join('\n'));
   const referenced = new Set(data.rows.flatMap(row => row.tools));
   const lines = [
     '# UI-/MCP-Abdeckungsmatrix',
     '',
-    'Automatisch aus den tatsächlichen Fastify-Routen, der zentralen MCP-Registrierung und den ausdrücklich geprüften Ausnahmen in `lib/ui-capabilities.json` erzeugt. Neu erzeugen: `npm run capabilities`. Neue oder entfernte API-Routen sowie nicht existierende MCP-Tools lassen den Abdeckungstest fehlschlagen.',
+    'Automatisch aus den tatsächlichen Fastify-Routen, der zentralen MCP-Registrierung und der Angabe an jeder Route (`lib/capability-route.mjs`) erzeugt. Neu erzeugen: `npm run capabilities`. API-Routen ohne Angabe sowie nicht existierende MCP-Tools lassen den Abdeckungstest fehlschlagen.',
     '',
     `Bestand: ${data.rows.length} API-Funktionen, ${data.tools.length} MCP-Tools, ${data.rows.filter(row => row.status === 'ui_only').length} begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.`,
     '',
-    'Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Einstieg und Service benennen ihren Arbeitskontext. Bei zusammengesetzten Abläufen können mehrere Tool-Aufrufe erforderlich sein. Einzelne Credential- und Binärtransferwege bleiben bewusst im Dashboard.',
+    'Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Einstieg und Service benennen ihren Arbeitskontext. Bei zusammengesetzten Abläufen können mehrere Tool-Aufrufe erforderlich sein. Einzelne Credential- und Binärtransferwege bleiben bewusst im Dashboard. Die Spalte Freigabe beschreibt den Modus `required`; im Direktmodus entfällt die zusätzliche Freigabe, außer beim Zurücksetzen einer Rechnung.',
     '',
     '| Modul | UI-Einstieg / Funktion | Geschäftsprozess / Service | API | MCP | Recht | Freigabe | Stand | Abweichung |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
@@ -77,7 +80,7 @@ async function generate() {
       .sort((a, b) => (a.module + a.path + a.method).localeCompare(b.module + b.path + b.method))
       .map(
         row =>
-          `| ${cell(row.module)} | ${cell(row.ui)} | ${cell(row.service)} | ${cell(row.method + ' ' + row.path)} | ${cell(row.tools.join(', ') || '–')} | ${row.access === 'write' ? 'Ändern' : 'Lesen'} | ${row.status === 'ui_only' ? 'Dashboard-Entscheidung' : row.approval ? 'Gebundene Freigabe' : 'Keine zusätzliche'} | ${row.status === 'mapped' ? 'Zugeordnet' : 'Begründete Ausnahme'} | ${cell(row.reason)} |`
+          `| ${cell(row.module)} | ${cell(row.ui)} | ${cell(row.service)} | ${cell(row.method + ' ' + row.path)} | ${cell(row.tools.join(', ') || '–')} | ${row.access === 'write' ? 'Ändern' : 'Lesen'} | ${row.approval ? 'Gebundene Freigabe' : row.status === 'ui_only' ? 'Dashboard-Entscheidung' : 'Keine zusätzliche'} | ${row.status === 'mapped' ? 'Zugeordnet' : 'Begründete Ausnahme'} | ${cell(row.reason)} |`
       ),
     '',
     '## Zusätzliche fachliche MCP-Aktionen',

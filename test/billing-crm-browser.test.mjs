@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import Fastify from 'fastify';
+import { capability } from '../lib/capability-route.mjs';
 import { registerHttpActionGuard } from '../lib/http-action-guard.mjs';
 import { renderDraftPreview } from '../lib/billing-numbering.mjs';
 
@@ -113,7 +114,7 @@ test(
         .send(await readFile(new URL('../public/action-approval.js', import.meta.url), 'utf8'))
     );
     app.post('/api/mcp/approvals/approval-reset/approve', async () => ({ ok: true }));
-    app.post('/api/billing/invoices/i2/reset-draft', async req => {
+    app.post('/api/billing/invoices/i2/reset-draft', capability('invoice_reset_to_draft'), async req => {
       assert.equal(req.body.reason, 'Leistungsumfang korrigieren');
       resets++;
       issued.status = 'cancelled';
@@ -152,9 +153,12 @@ test(
       return [];
     });
     await app.listen({ host: '127.0.0.1', port: 0 });
-    t.after(() => app.close());
     const browser = await chromium.launch({ headless: true });
-    t.after(() => browser.close());
+    // Browser first: the server waits for connections that Chromium still holds open.
+    t.after(async () => {
+      await browser.close();
+      await app.close();
+    });
     const page = await browser.newPage();
     page.setDefaultTimeout(7000);
     const errors = [];

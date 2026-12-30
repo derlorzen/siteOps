@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { applicationSource } from './helpers/application-source.mjs';
 
 const load = path => readFile(new URL(path, import.meta.url), 'utf8');
 
@@ -23,7 +24,7 @@ test('search remains in the right-side actions of both desktop and mobile header
 });
 
 test('both settings views expose the appearance picker without topbar buttons', async () => {
-  const server = await load('../app.mjs');
+  const server = await applicationSource();
   const crm = await load('../public/crm-app.js');
   const theme = await load('../public/siteops-theme.js');
   assert.match(server, /form-card siteops-appearance-section/);

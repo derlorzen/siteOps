@@ -4,7 +4,6 @@ import Fastify from 'fastify';
 import { createFleet, registerLorzoBase, resourceInfo } from '../lib/lorzobase.mjs';
 import { parseForm, parseInventory, parseResource } from '../lib/lorzobase-inventory.mjs';
 import { compareVersions } from '../lib/lorzobase-release.mjs';
-import { needsHttpApproval } from '../lib/http-action-guard.mjs';
 
 const base = 'https://panel.example.org';
 const inventory = JSON.stringify(
@@ -171,7 +170,6 @@ test('restore only to an isolated target after session-bound, single-use confirm
   await assert.rejects(fleet.execute(first.id, args, 'session'));
   const params = JSON.parse(calls.at(-1)[1].body).params;
   assert.deepEqual(params.arguments, { id: backupId, target: first.api + '/mcp', confirmation: 'example-code' });
-  assert.equal(needsHttpApproval('POST', '/api/lorzobase/' + first.id + '/execute'), true);
 });
 test('deploy requires recent backup and unchanged stack configuration', async () => {
   const { fleet, connect, data, backup, calls } = fixture();
