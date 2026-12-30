@@ -1,3 +1,4 @@
+import { capability } from '../../lib/capability-route.mjs';
 import { cfg, buildInfo } from '../core/config.mjs';
 import { db } from '../core/database.mjs';
 import { oauthIssuer } from '../oauth/metadata.mjs';
@@ -48,7 +49,7 @@ export function registerHealthRoutes(app, { databaseReady, databaseError }) {
       time: new Date().toISOString()
     });
   });
-  app.get('/api/build-info', async (_r, reply) =>
+  app.get('/api/build-info', capability('settings_get'), async (_r, reply) =>
     reply.header('Cache-Control', 'no-store, max-age=0').header('Pragma', 'no-cache').send(buildInfo)
   );
 }

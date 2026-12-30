@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBillingController } from '../lib/billing.mjs';
 import { redact } from '../lib/capability-registry.mjs';
-import { needsHttpApproval } from '../lib/http-action-guard.mjs';
 
 const invoiceId = '00000000-0000-4000-8000-000000000001';
 const customerId = '00000000-0000-4000-8000-000000000002';
@@ -152,11 +151,10 @@ test('append rejects issued invoices and duplicate request IDs', async () => {
   });
 });
 
-test('MCP serializes dates and HTTP append uses the draft approval guard', () => {
+test('MCP serializes dates', () => {
   assert.deepEqual(redact({ entry_date: new Date('2026-10-01T00:00:00Z') }), {
     entry_date: '2026-10-01T00:00:00.000Z'
   });
-  assert.equal(needsHttpApproval('POST', '/api/billing/invoices/' + invoiceId + '/append-entries'), true);
 });
 
 test('sort changes only position numbers and preserves snapshots, links, ties and totals', async () => {
@@ -182,7 +180,6 @@ test('sort changes only position numbers and preserves snapshots, links, ties an
   }
   assert.deepEqual(invoice, previousInvoice);
   assert.deepEqual(await billing.sortDraft(invoiceId), result);
-  assert.equal(needsHttpApproval('POST', '/api/billing/invoices/' + invoiceId + '/sort'), true);
 });
 
 test('sort rejects issued invoices without changing rows', async () => {

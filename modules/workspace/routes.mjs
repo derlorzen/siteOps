@@ -1,9 +1,10 @@
 import { renderAiUsage } from '../../lib/ai-usage-ui.mjs';
 import { registerCalendarBridgeRoutes } from '../../lib/calendar-bridge.mjs';
+import { capability } from '../../lib/capability-route.mjs';
 import { renderJarvis } from '../../lib/jarvis-ui.mjs';
 import { registerJarvisApi } from '../../lib/jarvis.mjs';
 import { collectJobs, registerOperationsHub } from '../../lib/operations-hub.mjs';
-import { renderWorkHome, renderWebsiteList } from '../../lib/product-ui.mjs';
+import { renderWebsiteList, renderWorkHome } from '../../lib/product-ui.mjs';
 import { registerProjectOverviewRoutes } from '../../lib/project-overview.mjs';
 import { registerProjectReview } from '../../lib/project-review.mjs';
 import { registerToolsRoutes } from '../../lib/tools.mjs';
@@ -12,16 +13,16 @@ import { registerWorkspaceSearchRoutes } from '../../lib/workspace-search.mjs';
 import { cfg } from '../core/config.mjs';
 import { db, q } from '../core/database.mjs';
 import { page } from '../core/page.mjs';
-import { encrypt, decrypt } from '../core/secrets.mjs';
+import { decrypt, encrypt } from '../core/secrets.mjs';
 import {
-  workspaceOverview,
   aiUsage,
-  coolifyService,
-  toolsService,
   calendarBridge,
-  workspaceSearch,
+  coolifyService,
   projectOverview,
-  workspaceActivity
+  toolsService,
+  workspaceActivity,
+  workspaceOverview,
+  workspaceSearch
 } from '../core/services.mjs';
 import { browserRunnerTest } from '../synthetics/runner.mjs';
 
@@ -42,13 +43,13 @@ export function registerWorkspaceRoutes(app) {
   app.get('/websites', async (req, reply) =>
     reply.type('text/html').send(page('Websites', renderWebsiteList(await workspaceOverview.portfolio(req.query))))
   );
-  app.get('/api/workspace/overview', () => workspaceOverview.overview());
-  app.get('/api/workspace/websites', req => workspaceOverview.portfolio(req.query));
+  app.get('/api/workspace/overview', capability('workspace_overview'), () => workspaceOverview.overview());
+  app.get('/api/workspace/websites', capability('websites_search'), req => workspaceOverview.portfolio(req.query));
   app.get('/ai', async (_req, reply) =>
     reply.type('text/html').send(page('KI & Kosten', renderAiUsage(await aiUsage.overview())))
   );
-  app.get('/api/ai/usage', () => aiUsage.overview());
-  app.put('/api/ai/limits', req => aiUsage.configure(req.body));
+  app.get('/api/ai/usage', capability('ai_usage_get'), () => aiUsage.overview());
+  app.put('/api/ai/limits', capability('ai_limits_update'), req => aiUsage.configure(req.body));
   registerOperationsHub(app, { db, page, browserRunnerTest, coolify: coolifyService });
   registerToolsRoutes(app, { db, page, publicBaseUrl: () => cfg.publicBaseUrl, service: toolsService });
   registerCalendarBridgeRoutes(app, { service: calendarBridge, page, publicBaseUrl: () => cfg.publicBaseUrl });

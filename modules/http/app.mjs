@@ -18,6 +18,7 @@ import { registerSessionRoutes } from './session-routes.mjs';
 import { startWorkers } from './workers.mjs';
 import { approvalState } from '../mcp/registry.mjs';
 import { registerMcpRoutes } from '../mcp/routes.mjs';
+import { mcpServer } from '../mcp/server.mjs';
 import { registerMediaRoutes } from '../media/routes.mjs';
 import { registerMonitoringRoutes } from '../monitoring/routes.mjs';
 import { registerOauthRoutes } from '../oauth/routes.mjs';
@@ -44,7 +45,17 @@ export async function buildApplication({ initialize = true, routeObserver } = {}
     : { databaseReady: false, databaseError: null };
   const app = Fastify({ logger: true, bodyLimit: 8 * 1024 * 1024 });
   if (routeObserver) app.addHook('onRoute', routeObserver);
-  registerHttpActionGuard(app, { approvals: actionApprovals, state: approvalState, approvalMode: cfg.approvalMode });
+  const tools = new Map(
+    mcpServer()
+      .siteopsCapabilities()
+      .map(tool => [tool.name, tool.approval])
+  );
+  registerHttpActionGuard(app, {
+    approvals: actionApprovals,
+    state: approvalState,
+    approvalMode: cfg.approvalMode,
+    toolNeedsApproval: name => tools.get(name)
+  });
   app.setErrorHandler((error, req, reply) => {
     const status = error instanceof z.ZodError ? 422 : Number(error.statusCode || 500);
     if (status >= 500) req.log.error({ code: error.code, path: req.routeOptions?.url }, 'SiteOps request failed');

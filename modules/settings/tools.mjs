@@ -1,13 +1,15 @@
 import * as z from 'zod/v4';
+import { registerActionTools } from '../../lib/actions.mjs';
 import { aiLimitsSchema } from '../../lib/ai-usage.mjs';
 import { aiUsage, mailService } from '../core/services.mjs';
 import { toolText } from '../mcp/context.mjs';
 import { oauthConnections } from '../oauth/tokens.mjs';
-import { auditLogList } from './audit.mjs';
+import { settingsActions } from './actions.mjs';
 import { mailFiltersSchema } from './mail.mjs';
-import { saveAppSettings, publicSettings } from './settings.mjs';
+import { saveAppSettings } from './settings.mjs';
 
 export function registerSettingsTools(registerTool) {
+  registerActionTools(registerTool, settingsActions);
   registerTool(
     'ai_usage_get',
     {
@@ -44,16 +46,7 @@ export function registerSettingsTools(registerTool) {
     },
     async filters => toolText(await mailService.search(filters))
   );
-  registerTool(
-    'audit_log_list',
-    {
-      description:
-        'Letzte sicherheitsrelevante Aufrufe mit verantwortlichem Benutzer, Client und protokolliertem Ergebnis lesen. Keine Tokens oder Anfrageinhalte.',
-      inputSchema: z.object({ limit: z.number().int().min(1).max(100).default(40) }),
-      _siteops: { module: 'mcp', service: 'audit.list', ui: '/mcp-info', access: 'read', approval: false }
-    },
-    async ({ limit }) => toolText(await auditLogList(limit))
-  );
+
   registerTool(
     'mcp_connections_list',
     {
@@ -88,10 +81,5 @@ export function registerSettingsTools(registerTool) {
       }
     },
     async input => toolText(await saveAppSettings(input))
-  );
-  registerTool(
-    'settings_get',
-    { description: 'Get redacted global SiteOps settings. Secrets are never returned.', inputSchema: z.object({}) },
-    async () => toolText(publicSettings())
   );
 }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import * as z from 'zod/v4';
+import { capability } from '../lib/capability-route.mjs';
 import { registerHttpActionGuard } from '../lib/http-action-guard.mjs';
 import { createCapabilityRegistry, toolResult } from '../lib/capability-registry.mjs';
 import { createBillingController } from '../lib/billing.mjs';
@@ -30,7 +31,7 @@ test('reset needs a bound personal HTTP approval even in direct mode', async t =
       }
     }
   });
-  app.post('/api/billing/invoices/:id/reset-draft', () => ({ writes: ++writes }));
+  app.post('/api/billing/invoices/:id/reset-draft', capability('invoice_reset_to_draft'), () => ({ writes: ++writes }));
   const req = { method: 'POST', url: '/api/billing/invoices/original/reset-draft', payload: { reason: 'Korrektur' } };
   assert.equal((await app.inject(req)).statusCode, 428);
   assert.equal(writes, 0);
@@ -68,7 +69,7 @@ test('MCP reset cannot bypass approval in direct mode', async () => {
       'invoice_reset_to_draft',
       {
         inputSchema: z.object({ invoice_id: z.string() }),
-        _siteops: { module: 'billing', service: 'billing.resetDraft', access: 'write', approval: true }
+        _siteops: { module: 'billing', service: 'billing.resetDraft', access: 'write', approval: 'always' }
       },
       async () => {
         writes++;

@@ -1,9 +1,13 @@
 import * as z from 'zod/v4';
+import { LOCAL } from '../../lib/capability-registry.mjs';
+import { registerActionTools } from '../../lib/actions.mjs';
 import { q } from '../core/database.mjs';
 import { toolText } from '../mcp/context.mjs';
-import { syntheticTestsList, syntheticCreate, syntheticUpdate, runSyntheticTest, syntheticRunGet } from './tests.mjs';
+import { syntheticsActions } from './actions.mjs';
+import { runSyntheticTest, syntheticCreate, syntheticUpdate } from './tests.mjs';
 
 export function registerSyntheticsTools(registerTool) {
+  registerActionTools(registerTool, syntheticsActions);
   for (const [name, table, column, key] of [
     ['synthetic_screenshot', 'synthetic_runs', 'screenshot_image', 'run_id'],
     ['synthetic_baseline', 'synthetic_tests', 'baseline_image', 'test_id']
@@ -31,15 +35,7 @@ export function registerSyntheticsTools(registerTool) {
         };
       }
     );
-  registerTool(
-    'synthetics_list',
-    {
-      description:
-        'List synthetic browser journeys for a managed website with latest run state. Secrets and screenshot bytes are never returned.',
-      inputSchema: z.object({ site: z.string() })
-    },
-    async ({ site }) => toolText(await syntheticTestsList(site))
-  );
+
   registerTool(
     'synthetic_create',
     {
@@ -57,7 +53,8 @@ export function registerSyntheticsTools(registerTool) {
         viewport_height: z.number().int().min(320).max(2000).default(1000),
         visual_enabled: z.boolean().default(false),
         visual_threshold: z.number().min(0).max(1).default(0.01)
-      })
+      }),
+      _siteops: LOCAL
     },
     async x =>
       toolText(
@@ -93,7 +90,8 @@ export function registerSyntheticsTools(registerTool) {
         viewport_height: z.number().int().min(320).max(2000).optional(),
         visual_enabled: z.boolean().optional(),
         visual_threshold: z.number().min(0).max(1).optional()
-      })
+      }),
+      _siteops: LOCAL
     },
     async x => {
       const { test_id, ...v } = x;
@@ -124,13 +122,5 @@ export function registerSyntheticsTools(registerTool) {
     },
     async ({ test_id, save_baseline }) =>
       toolText(await runSyntheticTest(test_id, { saveBaseline: save_baseline, actor: 'mcp' }))
-  );
-  registerTool(
-    'synthetic_run_get',
-    {
-      description: 'Get one synthetic run result without screenshot bytes.',
-      inputSchema: z.object({ run_id: z.string().uuid() })
-    },
-    async ({ run_id }) => toolText(await syntheticRunGet(run_id))
   );
 }

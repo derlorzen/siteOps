@@ -1,53 +1,22 @@
 import * as z from 'zod/v4';
+import { LOCAL, READ } from '../../lib/capability-registry.mjs';
+import { registerActionTools } from '../../lib/actions.mjs';
 import { cmsProjectBeginSchema, cmsProjectFileSchema, cmsProjectIdSchema } from '../../lib/cms-projects.mjs';
-import { cmsInstallRequestSchema, cmsScheduleSchema } from '../../lib/lorzcms.mjs';
-import { websiteCreateSchema } from '../../lib/website-factory.mjs';
-import { websiteFactory, cmsController } from '../core/services.mjs';
+import { cmsController } from '../core/services.mjs';
 import { toolText } from '../mcp/context.mjs';
 import { oauthBase } from '../oauth/metadata.mjs';
+import { cmsActions } from './actions.mjs';
 
 export function registerCmsTools(registerTool) {
-  registerTool(
-    'website_create_plan',
-    {
-      description:
-        'Plan a LorzCMS website from a target ALL-INKL subdomain. For company websites use preset=business with companyName and location. For a request about Unfallversicherung, statutory accident coverage and four sports landing pages choose preset=accident-insurance (companyName/location optional): generates a German legal explainer and the four sports with the most ERGO-reported 2025 claims (Fußball, Skisport, Radfahren, Handball), explicitly not a per-athlete risk ranking. Read-only, no provisioning; never invent business facts.',
-      inputSchema: websiteCreateSchema
-    },
-    async input => toolText(await websiteFactory.plan(input))
-  );
-  registerTool(
-    'website_create',
-    {
-      description:
-        'Create a website from one request: preset=business needs companyName and location, or preset=accident-insurance needs only baseUrl (e.g. https://unfall.lorzen.de) and generates an evidence-based accident insurance explainer, statutory vs private comparison and four sport-specific landing pages for Fußball, Skisport, Radfahren and Handball. Auto-select matching ALL-INKL account, prepare isolated webroot, deploy bundled LorzCMS, responsive pages, navigation and SEO via queued install. These are ranked by reported ERGO 2025 claim frequency, not exposure-adjusted injury risk. No indexing until legal/editorial review; SSL may need separate activation. Returns one-time generated admin password. Call only if explicitly asked to create a website; otherwise use website_create_plan.',
-      inputSchema: websiteCreateSchema.omit({ previewOnly: true })
-    },
-    async input => toolText(await websiteFactory.create(input))
-  );
-  registerTool(
-    'website_create_status',
-    {
-      description:
-        'Check the persisted creation state and latest CMS installation job for a website created using website_create. Never returns passwords.',
-      inputSchema: z.object({ installationId: z.uuid() })
-    },
-    async ({ installationId }) => toolText(await websiteFactory.status(installationId))
-  );
-  registerTool(
-    'cms_overview',
-    {
-      description: 'LorzCMS releases, connected installations and persisted update jobs. Never returns credentials.',
-      inputSchema: z.object({})
-    },
-    async () => toolText(await cmsController.overview())
-  );
+  registerActionTools(registerTool, cmsActions);
+
   registerTool(
     'cms_project_begin',
     {
       description:
         'Stage an immutable existing LorzCMS project manifest before installation. No hosting writes. Include project PHP, public assets/media, the seed export and optionally audit/asset-verification.json; exclude core, credentials and local databases. Returns a packageId for per-file transfer.',
-      inputSchema: cmsProjectBeginSchema
+      inputSchema: cmsProjectBeginSchema,
+      _siteops: LOCAL
     },
     async input => toolText(await cmsController.projects.begin(input))
   );
@@ -56,7 +25,8 @@ export function registerCmsTools(registerTool) {
     {
       description:
         'Transfer one declared project file as canonical base64, up to 5 MiB decoded. SHA-256 and size must match the immutable manifest. Idempotent; never writes to hosting or returns file contents.',
-      inputSchema: cmsProjectFileSchema
+      inputSchema: cmsProjectFileSchema,
+      _siteops: LOCAL
     },
     async input => toolText(await cmsController.projects.put(input))
   );
@@ -64,7 +34,8 @@ export function registerCmsTools(registerTool) {
     'cms_project_status',
     {
       description: 'Show project upload progress and missing files without returning project code, media or secrets.',
-      inputSchema: cmsProjectIdSchema
+      inputSchema: cmsProjectIdSchema,
+      _siteops: READ
     },
     async ({ packageId }) => toolText(await cmsController.projects.status(packageId))
   );
@@ -73,27 +44,12 @@ export function registerCmsTools(registerTool) {
     {
       description:
         'Verify every staged project file and content seed. Returns preserved routes and record count. A ready package can be passed as projectPackageId to cms_install or cms_install_allinkl. Does not publish by itself.',
-      inputSchema: cmsProjectIdSchema
+      inputSchema: cmsProjectIdSchema,
+      _siteops: LOCAL
     },
     async ({ packageId }) => toolText(await cmsController.projects.finish(packageId))
   );
-  registerTool(
-    'cms_release_bundled',
-    {
-      description: 'Publish the bundled LorzCMS core as an immutable release. Does not deploy websites.',
-      inputSchema: z.object({})
-    },
-    async () => toolText(await cmsController.publishBundled())
-  );
-  registerTool(
-    'cms_install',
-    {
-      description:
-        'Create a managed website and queue CMS installation into an empty hosting directory. Use projectPackageId from cms_project_finish to deploy an existing complete project including binary media and imported content. Requires the domain document root to be its public subdirectory.',
-      inputSchema: cmsInstallRequestSchema
-    },
-    async input => toolText(await cmsController.create(input))
-  );
+
   registerTool(
     'cms_install_allinkl',
     {
@@ -133,56 +89,7 @@ export function registerCmsTools(registerTool) {
     },
     async input => toolText(await cmsController.create({ ...input, publicRootReady: true }))
   );
-  registerTool(
-    'cms_attach',
-    {
-      description:
-        'Queue enrollment of an existing LorzCMS with a stored FTP/SFTP connection; preserve project, data and original core.',
-      inputSchema: z.object({ site: z.string(), baseUrl: z.string().url(), publicRootReady: z.literal(true) })
-    },
-    async input => toolText(await cmsController.attach(input))
-  );
-  registerTool(
-    'cms_update_schedule',
-    {
-      description: 'Queue a selected release for selected CMS installations, now or at an explicit ISO timestamp.',
-      inputSchema: cmsScheduleSchema
-    },
-    async input => toolText(await cmsController.schedule(input))
-  );
-  registerTool(
-    'cms_rollback',
-    {
-      description: 'Queue code rollback of a completed CMS update. Does not restore or overwrite editorial data.',
-      inputSchema: z.object({ jobId: z.string().uuid(), runAt: z.iso.datetime({ offset: true }).optional() })
-    },
-    async ({ jobId, runAt }) => toolText(await cmsController.rollback(jobId, runAt))
-  );
-  registerTool(
-    'cms_job_cancel',
-    {
-      description: 'Cancel a queued CMS job and erase its installation secrets.',
-      inputSchema: z.object({ jobId: z.string().uuid() })
-    },
-    async ({ jobId }) => toolText(await cmsController.cancel(jobId))
-  );
-  registerTool(
-    'cms_job_retry',
-    {
-      description: 'Retry an interrupted CMS job with its original idempotency key.',
-      inputSchema: z.object({ jobId: z.string().uuid() })
-    },
-    async ({ jobId }) => toolText(await cmsController.retry(jobId))
-  );
-  registerTool(
-    'cms_inspect',
-    {
-      description:
-        'Check the connected CMS version and website health, and reconcile its recorded state. Does not deploy code.',
-      inputSchema: z.object({ installationId: z.uuid() })
-    },
-    async ({ installationId }) => toolText(await cmsController.inspect(installationId))
-  );
+
   registerTool(
     'cms_theme_apply',
     {

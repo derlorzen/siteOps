@@ -1,6 +1,6 @@
 import { registerGoogleReconnectRoutes } from '../../lib/google-reconnect.mjs';
 import { registerSearchConsoleRoutes } from '../../lib/search-console-api.mjs';
-import { renderSearchConsoleOverview, renderSearchConsole } from '../../lib/search-console-ui.mjs';
+import { renderSearchConsole, renderSearchConsoleOverview } from '../../lib/search-console-ui.mjs';
 import { registerVideoAutopilotRoutes } from '../../lib/video-autopilot.mjs';
 import { renderVideoStudio } from '../../lib/video-studio-ui.mjs';
 import { registerVideoStudioRoutes } from '../../lib/video-studio.mjs';
@@ -8,17 +8,17 @@ import { registerVideoSuiteRoutes } from '../../lib/video-suite-agent.mjs';
 import { registerVideoTestFileRoutes } from '../../lib/video-test-files.mjs';
 import { registerYouTubeRoutes } from '../../lib/youtube-api.mjs';
 import { renderYouTube } from '../../lib/youtube-ui.mjs';
-import { cfg, buildInfo } from '../core/config.mjs';
+import { buildInfo, cfg } from '../core/config.mjs';
 import { page } from '../core/page.mjs';
 import {
-  videoSuiteService,
-  videoStudioService,
+  searchConsoleService,
   videoAutopilotService,
+  videoStudioService,
+  videoSuiteService,
   youtubeService,
-  youtubeWorker,
-  searchConsoleService
+  youtubeWorker
 } from '../core/services.mjs';
-import { listSites, getSite } from '../websites/sites.mjs';
+import { getSite, listSites } from '../websites/sites.mjs';
 
 export function registerMediaRoutes(app) {
   registerVideoSuiteRoutes(app, videoSuiteService, {

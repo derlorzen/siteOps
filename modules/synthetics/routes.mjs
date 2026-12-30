@@ -1,9 +1,13 @@
 import * as z from 'zod/v4';
+import { registerActionRoutes } from '../../lib/actions.mjs';
+import { capability } from '../../lib/capability-route.mjs';
 import { q } from '../core/database.mjs';
+import { syntheticsActions } from './actions.mjs';
 import { syntheticTestsPage } from './page.mjs';
-import { syntheticTestsList, syntheticCreate, syntheticUpdate, runSyntheticTest, syntheticRunGet } from './tests.mjs';
+import { runSyntheticTest, syntheticCreate, syntheticUpdate } from './tests.mjs';
 
 export function registerSyntheticsRoutes(app) {
+  registerActionRoutes(app, syntheticsActions);
   const syntheticInputSchema = z.object({
     name: z.string().min(1).max(255),
     enabled: z.boolean().optional(),
@@ -17,11 +21,11 @@ export function registerSyntheticsRoutes(app) {
     visualEnabled: z.boolean().optional(),
     visualThreshold: z.coerce.number().min(0).max(1).optional()
   });
-  app.get('/api/sites/:site/synthetics', async req => syntheticTestsList(req.params.site));
-  app.post('/api/sites/:site/synthetics', async (req, reply) =>
+
+  app.post('/api/sites/:site/synthetics', capability('synthetic_create'), async (req, reply) =>
     reply.code(201).send(await syntheticCreate(req.params.site, syntheticInputSchema.parse(req.body || {})))
   );
-  app.patch('/api/synthetic-tests/:id', async req =>
+  app.patch('/api/synthetic-tests/:id', capability('synthetic_update'), async req =>
     syntheticUpdate(
       req.params.id,
       syntheticInputSchema
@@ -30,17 +34,17 @@ export function registerSyntheticsRoutes(app) {
         .parse(req.body || {})
     )
   );
-  app.post('/api/synthetic-tests/:id/run', async req => {
+  app.post('/api/synthetic-tests/:id/run', capability('synthetic_run'), async req => {
     const x = z.object({ saveBaseline: z.boolean().default(false) }).parse(req.body || {});
     return runSyntheticTest(req.params.id, { saveBaseline: x.saveBaseline, actor: 'dashboard' });
   });
-  app.get('/api/synthetic-runs/:id', async req => syntheticRunGet(req.params.id));
-  app.get('/api/synthetic-runs/:id/screenshot', async (req, reply) => {
+
+  app.get('/api/synthetic-runs/:id/screenshot', capability('synthetic_screenshot'), async (req, reply) => {
     const row = (await q('select screenshot_image from synthetic_runs where id=?', [req.params.id])).rows[0];
     if (!row?.screenshot_image) return reply.code(404).send('No screenshot');
     return reply.type('image/png').send(Buffer.from(row.screenshot_image, 'base64'));
   });
-  app.get('/api/synthetic-tests/:id/baseline', async (req, reply) => {
+  app.get('/api/synthetic-tests/:id/baseline', capability('synthetic_baseline'), async (req, reply) => {
     const row = (await q('select baseline_image from synthetic_tests where id=?', [req.params.id])).rows[0];
     if (!row?.baseline_image) return reply.code(404).send('No baseline');
     return reply.type('image/png').send(Buffer.from(row.baseline_image, 'base64'));

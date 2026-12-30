@@ -1,26 +1,21 @@
 import * as z from 'zod/v4';
-import { deletionPlanSchema, deletionConfirmSchema } from '../../lib/site-deletion.mjs';
+import { LOCAL, PREPARE, READ } from '../../lib/capability-registry.mjs';
+import { registerActionTools } from '../../lib/actions.mjs';
+import { deletionConfirmSchema, deletionPlanSchema } from '../../lib/site-deletion.mjs';
 import { websiteProvisionSchema } from '../../lib/site-provisioning.mjs';
 import { siteCreateSchema } from '../../lib/site-registration.mjs';
 import { websiteToolResult } from '../../lib/website-tool-result.mjs';
 import { siteDeletion } from '../core/services.mjs';
 import { toolText } from '../mcp/context.mjs';
-import { createPreview, applyPreview, applyStatus, listHistory, changeDiff, rollbackPreview } from './changes.mjs';
-import { testStoredConnection, updateSiteConnection } from './connections.mjs';
-import { listRemote, findFiles, searchText, readRemoteText } from './files.mjs';
+import { websitesActions } from './actions.mjs';
+import { applyPreview, applyStatus, changeDiff, createPreview, listHistory, rollbackPreview } from './changes.mjs';
+import { updateSiteConnection } from './connections.mjs';
+import { findFiles, listRemote, readRemoteText, searchText } from './files.mjs';
 import { buildFixPrompt } from './fix-prompt.mjs';
-import {
-  publicSite,
-  createSite,
-  listSites,
-  provisionWebsite,
-  getSite,
-  siteOverview,
-  updateSite,
-  deploymentInfo
-} from './sites.mjs';
+import { createSite, listSites, provisionWebsite, publicSite, updateSite } from './sites.mjs';
 
 export function registerWebsiteTools(registerTool) {
+  registerActionTools(registerTool, websitesActions);
   registerTool(
     'site_register',
     {
@@ -35,7 +30,8 @@ export function registerWebsiteTools(registerTool) {
     'sites_list',
     {
       description: 'List managed websites with deployment and monitor mode. Never returns credentials.',
-      inputSchema: z.object({})
+      inputSchema: z.object({}),
+      _siteops: READ
     },
     async () =>
       toolText(
@@ -61,31 +57,15 @@ export function registerWebsiteTools(registerTool) {
     },
     async input => toolText(await provisionWebsite(input))
   );
-  registerTool(
-    'site_get',
-    {
-      description:
-        'Get redacted SiteOps configuration for one website. Secrets are represented only as configured/not configured.',
-      inputSchema: z.object({ site: z.string() })
-    },
-    async ({ site }) => toolText(publicSite(await getSite(site)))
-  );
-  registerTool(
-    'site_overview',
-    {
-      description:
-        'Get the main operational picture for a website in one call: redacted config, deployment, latest monitor state, open incidents and backup state.',
-      inputSchema: z.object({ site: z.string() })
-    },
-    async ({ site }) => toolText(await siteOverview(site))
-  );
+
   registerTool(
     'site_delete_preview',
     {
       description:
         'Prepare website deletion. ALWAYS ask the user whether to delete only the SiteOps entry or also the FTP folder and/or ALL-INKL domain. Explicit scope required. Present returned targets and obtain user confirmation before calling site_delete_confirm. No deletion occurs here.',
       inputSchema: deletionPlanSchema,
-      annotations: { readOnlyHint: true }
+      annotations: { readOnlyHint: true },
+      _siteops: PREPARE
     },
     async input => toolText(await siteDeletion.preview(input))
   );
@@ -125,21 +105,15 @@ export function registerWebsiteTools(registerTool) {
         response_warn_ms: z.number().int().min(1).max(60000).nullable().optional(),
         ssl_warn_days: z.number().int().min(1).max(365).optional(),
         exclude_patterns: z.array(z.string()).optional()
-      })
+      }),
+      _siteops: LOCAL
     },
     async args => {
       const { site, ...changes } = args;
       return toolText(publicSite(await updateSite(site, changes)));
     }
   );
-  registerTool(
-    'site_connection_test',
-    {
-      description: 'Test the currently stored webspace or Git deployment connection without changing configuration.',
-      inputSchema: z.object({ site: z.string() })
-    },
-    async ({ site }) => toolText(await testStoredConnection(await getSite(site)))
-  );
+
   registerTool(
     'site_connection_update',
     {
@@ -168,20 +142,14 @@ export function registerWebsiteTools(registerTool) {
       return toolText(publicSite(await updateSiteConnection(site, changes)));
     }
   );
-  registerTool(
-    'deployment_info',
-    {
-      description: 'Show current deployment mode and source state, including Git branch HEAD when available.',
-      inputSchema: z.object({ site: z.string() })
-    },
-    async ({ site }) => toolText(await deploymentInfo(site))
-  );
+
   registerTool(
     'files_list',
     {
       description:
         'List files/directories in the current source of truth. For Hostinger Git sites this is the source repository; otherwise the live webspace.',
-      inputSchema: z.object({ site: z.string(), path: z.string().default('') })
+      inputSchema: z.object({ site: z.string(), path: z.string().default('') }),
+      _siteops: READ
     },
     async ({ site, path }) => toolText(await listRemote(site, path))
   );
@@ -193,7 +161,8 @@ export function registerWebsiteTools(registerTool) {
         site: z.string(),
         query: z.string().min(1),
         limit: z.number().int().min(1).max(200).default(100)
-      })
+      }),
+      _siteops: READ
     },
     async ({ site, query, limit }) => toolText(await findFiles(site, query, limit))
   );
@@ -207,7 +176,8 @@ export function registerWebsiteTools(registerTool) {
         query: z.string().min(1),
         max_files: z.number().int().min(1).max(200).default(50),
         max_bytes: z.number().int().min(1024).max(2097152).default(524288)
-      })
+      }),
+      _siteops: READ
     },
     async ({ site, query, max_files, max_bytes }) =>
       toolText(await searchText(site, query, { maxFiles: max_files, maxBytes: max_bytes }))
@@ -216,7 +186,8 @@ export function registerWebsiteTools(registerTool) {
     'file_read',
     {
       description: 'Read a text file from the current source of truth.',
-      inputSchema: z.object({ site: z.string(), path: z.string() })
+      inputSchema: z.object({ site: z.string(), path: z.string() }),
+      _siteops: READ
     },
     async ({ site, path }) => toolText(await readRemoteText(site, path))
   );
@@ -228,7 +199,8 @@ export function registerWebsiteTools(registerTool) {
         site: z.string(),
         description: z.string().min(3),
         files: z.array(z.object({ path: z.string(), content: z.string().nullable() })).min(1)
-      })
+      }),
+      _siteops: LOCAL
     },
     async ({ site, description, files }) => toolText(await createPreview(site, files, description))
   );
@@ -246,7 +218,8 @@ export function registerWebsiteTools(registerTool) {
     {
       description:
         'State of a change_apply job: pending, applying (with stage), applied (with changeId/commits) or failed (with error, retryable). Resumes an apply whose process was interrupted.',
-      inputSchema: z.object({ preview_id: z.string().uuid() })
+      inputSchema: z.object({ preview_id: z.string().uuid() }),
+      _siteops: READ
     },
     async ({ preview_id }) => websiteToolResult('change_status', () => applyStatus(preview_id))
   );
@@ -254,7 +227,8 @@ export function registerWebsiteTools(registerTool) {
     'history_list',
     {
       description: 'List recent recorded changes.',
-      inputSchema: z.object({ site: z.string(), limit: z.number().int().min(1).max(100).default(30) })
+      inputSchema: z.object({ site: z.string(), limit: z.number().int().min(1).max(100).default(30) }),
+      _siteops: READ
     },
     async ({ site, limit }) => toolText(await listHistory(site, limit))
   );
@@ -262,7 +236,8 @@ export function registerWebsiteTools(registerTool) {
     'history_diff',
     {
       description: 'Get Git diff for a recorded SiteOps change.',
-      inputSchema: z.object({ change_id: z.string().uuid() })
+      inputSchema: z.object({ change_id: z.string().uuid() }),
+      _siteops: READ
     },
     async ({ change_id }) => toolText(await changeDiff(change_id))
   );
@@ -270,7 +245,8 @@ export function registerWebsiteTools(registerTool) {
     'rollback_preview',
     {
       description: 'Prepare rollback of a recorded change; does not write until change_apply.',
-      inputSchema: z.object({ change_id: z.string().uuid() })
+      inputSchema: z.object({ change_id: z.string().uuid() }),
+      _siteops: LOCAL
     },
     async ({ change_id }) => toolText(await rollbackPreview(change_id))
   );
@@ -284,7 +260,8 @@ export function registerWebsiteTools(registerTool) {
         site: z.string().optional(),
         id: z.union([z.string(), z.number()]).optional(),
         issue_code: z.string().optional()
-      })
+      }),
+      _siteops: READ
     },
     async ({ kind, site, id, issue_code }) => toolText(await buildFixPrompt({ kind, site, id, issueCode: issue_code }))
   );

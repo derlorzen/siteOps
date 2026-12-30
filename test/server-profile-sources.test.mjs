@@ -29,7 +29,7 @@ test('source-site list exposes webspace connection metadata without credentials'
 test('a dedicated endpoint serves existing websites to the profile selector', async () => {
   const handlers = new Map();
   const app = {
-    get(path, callback) {
+    get(path, _options, callback) {
       handlers.set('GET ' + path, callback);
     },
     post() {},

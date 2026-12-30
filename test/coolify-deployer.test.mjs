@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { capabilityPolicy } from '../lib/capability-registry.mjs';
 import { createCoolifyDeployer, capabilitiesFor } from '../lib/coolify-deployer.mjs';
 import { createCoolifyClient } from '../lib/coolify.mjs';
 import { inspectFiles, inspectCompose, createApplicationAnalyzer } from '../lib/coolify-analyze.mjs';
@@ -567,8 +568,10 @@ test('MCP tools serialize schemas and enforce server-side explicit approval', as
   assert.ok(registered.has('coolify_app_plan'));
   assert.ok(registered.has('coolify_install_execute'));
   for (const { definition } of registered.values()) assert.doesNotThrow(() => z.toJSONSchema(definition.inputSchema));
-  assert.equal(registered.get('coolify_app_status').definition.annotations.readOnlyHint, true);
-  assert.equal(registered.get('coolify_install_execute').definition.annotations.readOnlyHint, false);
+  const policy = name => capabilityPolicy(name, registered.get(name).definition);
+  assert.equal(policy('coolify_app_status').access, 'read');
+  assert.equal(policy('coolify_install_execute').access, 'write');
+  assert.equal(policy('coolify_install_execute').approval, true);
   await assert.rejects(registered.get('coolify_install_execute').run({ id: 'bad', approve: false }));
   const source = await applicationSource();
   assert.ok(source.includes('registerCoolifyDeploymentTools(s, coolifyDeployer, toolText)'));

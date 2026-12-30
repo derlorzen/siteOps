@@ -1,3 +1,5 @@
+import { registerActionRoutes } from '../../lib/actions.mjs';
+import { PROVIDER_SETUP, capability, dashboardOnly } from '../../lib/capability-route.mjs';
 import { registerCoolifyDeploymentRoutes } from '../../lib/coolify-deployer-api.mjs';
 import { renderCoolifyDeployer } from '../../lib/coolify-deployer-ui.mjs';
 import { renderCoolifyWorkspace } from '../../lib/coolify-ui.mjs';
@@ -6,8 +8,10 @@ import { db } from '../core/database.mjs';
 import { esc } from '../core/format.mjs';
 import { page } from '../core/page.mjs';
 import { coolifyDeployer, coolifyService } from '../core/services.mjs';
+import { coolifyActions } from './actions.mjs';
 
 export function registerCoolifyRoutes(app) {
+  registerActionRoutes(app, coolifyActions);
   registerCoolifyDeploymentRoutes(app, coolifyDeployer);
   app.get('/coolify', async (_req, reply) => {
     const [connections, instances, [siteopsProjects]] = await Promise.all([
@@ -31,32 +35,26 @@ export function registerCoolifyRoutes(app) {
         )
       );
   });
-  app.get('/api/coolify/connections', () => coolifyService.listConnections());
-  app.post('/api/coolify/connections', req => coolifyService.addConnection(req.body));
-  app.put('/api/coolify/connections/:id', req => coolifyService.updateConnection(req.params.id, req.body));
-  app.get('/api/coolify/connections/:id/info', req => coolifyService.connectionInfo(req.params.id));
-  app.get('/api/coolify/connections/:id/services', req => coolifyService.remoteServices(req.params.id));
-  app.get('/api/coolify/connections/:id/services/:uuid', req =>
-    coolifyService.remoteServiceInfo(req.params.id, req.params.uuid)
+
+  app.post('/api/coolify/connections', dashboardOnly(PROVIDER_SETUP), req => coolifyService.addConnection(req.body));
+  app.put('/api/coolify/connections/:id', dashboardOnly(PROVIDER_SETUP), req =>
+    coolifyService.updateConnection(req.params.id, req.body)
   );
-  app.get('/api/coolify/connections/:id/projects', req => coolifyService.projects(req.params.id));
-  app.get('/api/coolify/connections/:id/sources', req => coolifyService.sources(req.params.id));
-  app.post('/api/coolify/projects', req => coolifyService.createProject(req.body));
-  app.get('/api/coolify/connections/:id/applications', req => coolifyService.applications(req.params.id));
-  app.get('/api/coolify/connections/:id/applications/:uuid', req =>
-    coolifyService.applicationInfo(req.params.id, req.params.uuid)
+
+  app.post(
+    '/api/coolify/commands',
+    dashboardOnly(
+      'Vertrauensgrenze: Nur Administratoren definieren die ausführbaren Remote-Befehle. MCP darf die erlaubte Befehlsliste nicht selbst erweitern.'
+    ),
+    req => coolifyService.defineCommand(req.body)
   );
-  app.post('/api/coolify/applications', req => coolifyService.createApplication(req.body));
-  app.post('/api/coolify/applications/:uuid/deploy', req =>
-    coolifyService.deployApplication({ connectionId: req.body?.connectionId, applicationUuid: req.params.uuid })
+  app.delete(
+    '/api/coolify/commands/:id',
+    dashboardOnly('Administrative Änderung der Remote-Befehlsfreigaben bleibt im Dashboard.'),
+    req => coolifyService.deleteCommand(req.params.id)
   );
-  app.get('/api/coolify/connections/:id/commands', req =>
-    coolifyService.listCommands({ connectionId: req.params.id, applicationUuid: req.query?.applicationUuid })
-  );
-  app.post('/api/coolify/commands', req => coolifyService.defineCommand(req.body));
-  app.delete('/api/coolify/commands/:id', req => coolifyService.deleteCommand(req.params.id));
-  app.post('/api/coolify/commands/run', req => coolifyService.runCommand(req.body));
-  app.get('/api/coolify/connections/:id/applications/:uuid/logs', async req =>
+
+  app.get('/api/coolify/connections/:id/applications/:uuid/logs', capability('coolify_app_logs'), async req =>
     coolifyDeployer.maskApplicationLogs(
       req.params.id,
       req.params.uuid,
@@ -68,13 +66,4 @@ export function registerCoolifyRoutes(app) {
       })
     )
   );
-  app.post('/api/coolify/applications/:uuid/restart', req =>
-    coolifyService.restart({ connectionId: req.body?.connectionId, applicationUuid: req.params.uuid })
-  );
-  app.get('/api/coolify/supabase', () => coolifyService.instances());
-  app.post('/api/coolify/supabase', (req, reply) =>
-    coolifyService.enqueue(req.body).then(item => reply.code(202).send(item))
-  );
-  app.get('/api/coolify/supabase/:id', req => coolifyService.status(req.params.id));
-  app.post('/api/coolify/supabase/:id/retry', req => coolifyService.retry(req.params.id));
 }

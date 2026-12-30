@@ -1,21 +1,25 @@
 import * as z from 'zod/v4';
+import { registerActionRoutes } from '../../lib/actions.mjs';
+import { capability, dashboardOnly } from '../../lib/capability-route.mjs';
 import { renderSiteDeletion } from '../../lib/site-deletion-ui.mjs';
 import { siteCreateSchema } from '../../lib/site-registration.mjs';
 import { renderWebsiteFiles } from '../../lib/website-files-ui.mjs';
 import { cfg } from '../core/config.mjs';
 import { esc } from '../core/format.mjs';
 import { page } from '../core/page.mjs';
-import { siteDeletion, allInklService } from '../core/services.mjs';
-import { createPreview, rollbackPreview, applyPreview, applyStatus } from './changes.mjs';
-import { testStoredConnection, updateSiteConnection, testSiteConnection } from './connections.mjs';
+import { allInklService, siteDeletion } from '../core/services.mjs';
+import { websitesActions } from './actions.mjs';
+import { applyPreview, applyStatus, createPreview, rollbackPreview } from './changes.mjs';
+import { testSiteConnection, updateSiteConnection } from './connections.mjs';
 import { listRemote, readRemoteText } from './files.mjs';
 import { buildFixPrompt } from './fix-prompt.mjs';
 import { clientReportPage, siteOperationsPage } from './pages.mjs';
 import { setupPage } from './setup-page.mjs';
-import { getSite, listSites, publicSite, siteOverview, deploymentInfo, createSite, updateSite } from './sites.mjs';
+import { createSite, getSite, listSites, publicSite, updateSite } from './sites.mjs';
 
 export function registerWebsiteRoutes(app) {
-  app.get('/api/sites/:site/files', async req => ({
+  registerActionRoutes(app, websitesActions);
+  app.get('/api/sites/:site/files', capability('files_list'), async req => ({
     items: (
       await listRemote(
         req.params.site,
@@ -26,18 +30,18 @@ export function registerWebsiteRoutes(app) {
       )
     ).map(({ name, type, size, modifiedAt }) => ({ name, type, size, modifiedAt }))
   }));
-  app.get('/api/sites/:site/file', async req => ({
+  app.get('/api/sites/:site/file', capability('file_read'), async req => ({
     path: z.string().min(1).max(500).parse(req.query.path),
     content: await readRemoteText(req.params.site, req.query.path)
   }));
-  app.post('/api/sites/:site/file-preview', async req => {
+  app.post('/api/sites/:site/file-preview', capability('change_preview'), async req => {
     const input = z.object({ path: z.string().min(1).max(500), content: z.string().max(524288) }).parse(req.body);
     return createPreview(req.params.site, [input], 'Datei bearbeiten: ' + input.path, 'dashboard');
   });
   app.get('/sites/:slug/files', async (req, reply) =>
     reply.type('text/html').send(page('Dateien', renderWebsiteFiles(await getSite(req.params.slug))))
   );
-  app.get('/api/sites', async () =>
+  app.get('/api/sites', capability('sites_list'), async () =>
     (await listSites()).map(({ encrypted_credentials: _credentials, git_credentials: _git, ...site }) => site)
   );
   app.addHook('preHandler', async (req, reply) => {
@@ -48,12 +52,12 @@ export function registerWebsiteRoutes(app) {
     if (req.headers.origin && req.headers.origin !== new URL(cfg.publicBaseUrl).origin)
       return reply.code(403).send({ error: 'Fremde Herkunft abgelehnt.' });
   });
-  app.post('/api/sites/:site/delete-preview', req => siteDeletion.preview({ ...req.body, site: req.params.site }));
-  app.post('/api/site-deletions/confirm', req => siteDeletion.confirm(req.body));
-  app.get('/api/sites/:site', async req => publicSite(await getSite(req.params.site)));
-  app.get('/api/sites/:site/overview', async req => siteOverview(req.params.site));
-  app.post('/api/sites/:site/connection-test', async req => testStoredConnection(await getSite(req.params.site)));
-  app.patch('/api/sites/:site/connection', async req => {
+  app.post('/api/sites/:site/delete-preview', capability('site_delete_preview'), req =>
+    siteDeletion.preview({ ...req.body, site: req.params.site })
+  );
+  app.post('/api/site-deletions/confirm', capability('site_delete_confirm'), req => siteDeletion.confirm(req.body));
+
+  app.patch('/api/sites/:site/connection', capability('site_connection_update'), async req => {
     const schema = z.object({
       deploymentMode: z.enum(['webspace', 'hostinger_git']),
       protocol: z.enum(['sftp', 'ftps', 'ftp']).optional(),
@@ -72,13 +76,19 @@ export function registerWebsiteRoutes(app) {
     });
     return { ok: true, site: publicSite(await updateSiteConnection(req.params.site, schema.parse(req.body))) };
   });
-  app.get('/api/sites/:site/deployment', async req => deploymentInfo(req.params.site));
-  app.post('/api/sites', async (req, reply) => {
+
+  app.post('/api/sites', capability('site_register'), async (req, reply) => {
     const site = await createSite(siteCreateSchema.parse(req.body));
     return reply.code(201).send({ id: site.id, slug: site.slug });
   });
-  app.post('/api/site-connection-test', async req => testSiteConnection(siteCreateSchema.parse(req.body)));
-  app.patch('/api/sites/:site', async req => {
+  app.post(
+    '/api/site-connection-test',
+    dashboardOnly(
+      'Neue, noch nicht gespeicherte Verbindungsdaten werden nur im Dashboard geprüft. MCP testet gespeicherte, autorisierte Verbindungen mit site_connection_test.'
+    ),
+    async req => testSiteConnection(siteCreateSchema.parse(req.body))
+  );
+  app.patch('/api/sites/:site', capability('site_update'), async req => {
     const schema = z.object({
       name: z.string().min(1).optional(),
       domain: z.string().min(1).optional(),
@@ -104,10 +114,12 @@ export function registerWebsiteRoutes(app) {
     const site = await updateSite(req.params.site, schema.parse(req.body));
     return { ok: true, site: publicSite(site) };
   });
-  app.post('/api/changes/:id/rollback-preview', async req => rollbackPreview(req.params.id, 'dashboard'));
-  app.post('/api/previews/:id/apply', async req => applyPreview(req.params.id));
-  app.get('/api/previews/:id/status', async req => applyStatus(req.params.id));
-  app.post('/api/fix-prompt', async req => {
+  app.post('/api/changes/:id/rollback-preview', capability('rollback_preview'), async req =>
+    rollbackPreview(req.params.id, 'dashboard')
+  );
+  app.post('/api/previews/:id/apply', capability('change_apply'), async req => applyPreview(req.params.id));
+  app.get('/api/previews/:id/status', capability('change_status'), async req => applyStatus(req.params.id));
+  app.post('/api/fix-prompt', capability('fix_prompt'), async req => {
     const x = z
       .object({
         kind: z.enum(['seo_page', 'seo_site', 'incident', 'synthetic', 'monitor', 'backup']),

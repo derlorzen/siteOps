@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import { searchConsoleFixture, accountId, txt } from './search-console-fixture.mjs';
+import { capabilityPolicy } from '../lib/capability-registry.mjs';
 import { registerSearchConsoleRoutes, registerSearchConsoleTools } from '../lib/search-console-api.mjs';
 import { renderSearchConsole } from '../lib/search-console-ui.mjs';
 import { propertyForSite, performanceSummary, searchOpportunities } from '../lib/search-console.mjs';
@@ -388,8 +389,9 @@ test('MCP discovers complete typed tool catalog and uses the same live gate as H
     value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] })
   );
   assert.equal(tools.size, 10);
-  assert.equal(tools.get('search_console_status').definition.annotations.readOnlyHint, true);
-  assert.equal(tools.get('search_console_change_execute').definition.annotations.destructiveHint, true);
+  const policy = name => capabilityPolicy(name, tools.get(name).definition);
+  assert.equal(policy('search_console_status').access, 'read');
+  assert.equal(policy('search_console_change_execute').approval, true);
   const failed = await tools.get('search_console_change_preview').run({ site: 'demo', action: 'dns' });
   assert.equal(failed.isError, true);
   assert.equal(JSON.parse(failed.content[0].text).status, 403);
