@@ -73,6 +73,7 @@ export async function checkSslRetriesMysql(db) {
   try {
     await conn.query('SET foreign_key_checks=0');
     await add('weg.example.org', 'weg', 'queued', null, null);
+    await add('verlaengern.example.org', 'verlaengern', 'active', 'pem', 10);
     await add('abgelehnt.example.org', 'abgelehnt', 'failed', null, null);
     const warn = console.warn;
     console.warn = () => {};
@@ -80,8 +81,14 @@ export async function checkSslRetriesMysql(db) {
       // Minutes 0, 1, 3, 7, 15, 31.
       assert.equal(await rounds(60, 'weg'), 6);
       assert.ok(!asked.includes('abgelehnt'));
-      const shown = (await ssl.list()).find(entry => entry.hostname === 'weg.example.org');
-      assert.match(JSON.stringify(shown), /Subdomain existiert nicht/);
+      for (const [host, state] of [
+        ['weg.example.org', 'queued'],
+        ['verlaengern.example.org', 'active']
+      ]) {
+        const shown = (await ssl.list()).find(entry => entry.hostname === host);
+        assert.equal(shown.state, state);
+        assert.match(shown.lastError, /Subdomain existiert nicht/);
+      }
       // At most every six hours, but it never gives up.
       time += 24 * 60 * minute;
       await rounds(1, 'weg');
