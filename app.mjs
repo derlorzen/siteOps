@@ -7919,19 +7919,22 @@ function siteOperationsPage(slug) {
 async function incidentPage(id, options) {
   return page('Vorfall', renderIncident(await getIncident(id, options), fmtDateTime));
 }
-async function buildApplication({ initialize = true, routeObserver } = {}) {
+async function buildApplication({ initialize = true, routeObserver, keepProbing = false } = {}) {
   let databaseReady = false,
     databaseError = null;
+  let startupStage = 'probe';
   try {
     if (initialize) {
-      await waitForDatabase(db);
+      await waitForDatabase(db, { keepProbing });
+      startupStage = 'schema';
       await migrate();
+      startupStage = 'settings';
       await loadSavedConfig();
       databaseReady = true;
     }
   } catch (e) {
     databaseError = 'Datenbankstart fehlgeschlagen';
-    console.error('database startup', { code: e?.code || 'DB_INIT_FAILED' });
+    console.error('database startup', { stage: startupStage, code: e?.code || 'DB_INIT_FAILED' });
   }
   const app = Fastify({
     logger: requestLogger,
@@ -9001,7 +9004,7 @@ async function buildApplication({ initialize = true, routeObserver } = {}) {
 }
 
 async function start() {
-  const app = await buildApplication();
+  const app = await buildApplication({ keepProbing: true });
   await app.listen({ host: cfg.host, port: cfg.port });
   app.log.info({ port: cfg.port, host: cfg.host }, 'SiteOps listening');
 }
