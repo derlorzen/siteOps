@@ -625,12 +625,12 @@ body.siteops-workspace .notice-stack button.ops-toast:nth-last-child(3) {z-index
   .siteops-workspace #toggleTheme[aria-pressed=false] i::before {animation:squash-return .2s ease-in-out}
   .suite .suite-phase.is-before::after,#setupSteps button:is([aria-current],.is-done)::before {transform-origin:left;animation:step-fill .2s ease-in-out}
   @supports selector(details::details-content) {
-    .siteops-workspace details.siteops-nav-group::details-content {
+    .siteops-workspace details.siteops-nav-group.user-toggle::details-content {
       overflow:clip;block-size:0;interpolate-size:allow-keywords;transform-origin:12% 0;
-      transform:scale(.88,.7);clip-path:inset(0 70% 100% 0 round 8px);
+      transform:translateY(-5px);clip-path:inset(0 70% 100% 0 round 8px);
       transition:block-size .2s ease-in-out,transform .2s ease-in-out,clip-path .2s ease-in-out,content-visibility .2s allow-discrete
     }
-    .siteops-workspace details.siteops-nav-group[open]::details-content {block-size:auto;transform:none;clip-path:inset(0)}
+    .siteops-workspace details.siteops-nav-group.user-toggle[open]::details-content {block-size:auto;transform:none;clip-path:inset(0)}
     .siteops-nav-group[open]>.siteops-nav-children {animation:none}
   }
 }

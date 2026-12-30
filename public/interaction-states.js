@@ -209,6 +209,10 @@
 
 // Animate decoration only. Keep the final text, form state and accessible names in place.
 (() => {
+  // Only animate an intentional toggle. The initial route opens at full target size.
+  document.addEventListener('click',event=>{
+    event.target.closest('.siteops-nav-group > summary')?.parentElement.classList.add('user-toggle');
+  },true);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const motion=()=>!reduced.matches && !document.hidden && Boolean(Element.prototype.animate);
   const ease='cubic-bezier(.42,0,.24,1)';
@@ -250,7 +254,7 @@
     function frame(t){
       if(!motion() || t-start>325 || !layer.isConnected){finish();return;}
       const done=Math.floor(value.length*(t-start)/310);
-      layer.dataset.title=[...value].map((c,i)=>i<done || c===' '?c:'SITEOps'[Math.floor(Math.random()*7)]).join('');
+      layer.dataset.title=[...value].map((c,i)=>i<done || c===' '?c:'SITEOps'[(i+Math.floor((t-start)/35))%7]).join('');
       requestAnimationFrame(frame);
     }
     frame(start);

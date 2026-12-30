@@ -1,3 +1,5 @@
+siteops-security.php
+.siteops-security-*.json
 node_modules/
 .env
 *.log

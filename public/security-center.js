@@ -13,6 +13,7 @@ document.querySelector('.security-center')?.addEventListener('click',async event
       method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action}),signal:AbortSignal.timeout(120000)
     });
+    if(response.redirected)throw Error('Bitte erneut anmelden.');
     if(!response.ok)throw Error(response.status===428?'Freigabe abgebrochen.':'Anschluss konnte nicht geändert werden. Ansicht aktualisieren und erneut prüfen.');
     if(action==='disable'){
       status.textContent='Zugang deaktiviert. Entferne die Datei auf dem Webserver.';
