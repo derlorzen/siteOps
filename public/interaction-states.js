@@ -265,25 +265,37 @@
     if(['/','/websites','/security'].includes(location.pathname)&&once('title'+location.pathname))
       decode(document.querySelector('.ui-page-heading h1'));
   });
-  // Named elements move between the website list and its real detail page, in both directions.
-  if(motion() && (location.pathname==='/websites'||/^\/sites\/[^/]+$/.test(location.pathname))){
-    const style=document.createElement('style');
-    style.textContent='@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}';
-    document.head.append(style);
+  // The receiving page reuses only geometry, never a screenshot, domain or site name.
+  const layoutKey='siteops:last-identity';
+  const isSite=path=>/^\/sites\/[^/]+$/.test(path);
+  const identity=path=>[...document.querySelectorAll('#websiteRows .ui-identity')].find(link=>link.pathname===path);
+  function remember(el,detail){
+    if(!motion() || !el)return;
+    const {x,y,height}=el.getBoundingClientRect();
+    if(!height||y<0||y>innerHeight)return;
+    try{sessionStorage.setItem(layoutKey,JSON.stringify({x,y,height,detail,time:Date.now()}));}catch{}
   }
-  function share(transition,other){
-    transition?.ready.catch(()=>{});
-    if(!transition || !motion() || !other)return;
-    const path=new URL(other,location.href).pathname;
-    const node=location.pathname==='/websites'?
-      [...document.querySelectorAll('#websiteRows .ui-identity')].find(link=>link.pathname===path):
-      path==='/websites'&&/^\/sites\/[^/]+$/.test(location.pathname)?document.querySelector('.ops-main h1'):null;
-    if(!node || !node.getClientRects().length)return;
-    node.style.viewTransitionName='website-identity';
-    transition.finished.finally(()=>node.style.removeProperty('view-transition-name'));
+  if(location.pathname==='/websites'){
+    document.addEventListener('click',e=>{
+      const link=e.target.closest('#websiteRows a');
+      if(!e.defaultPrevented&&link&&isSite(link.pathname)&&!e.metaKey&&!e.ctrlKey)remember(identity(link.pathname),true);
+    });
+  }else if(isSite(location.pathname)){
+    window.addEventListener('pagehide',()=>remember(document.querySelector('.ops-main h1'),false));
   }
-  window.addEventListener('pageswap',e=>share(e.viewTransition,e.activation?.entry?.url));
-  window.addEventListener('pagereveal',e=>share(e.viewTransition,window.navigation?.activation?.from?.url));
+  window.addEventListener('pageshow',()=>{
+    let start;
+    try{start=JSON.parse(sessionStorage.getItem(layoutKey));sessionStorage.removeItem(layoutKey);}catch{return;}
+    if(!motion()||!start||Date.now()-start.time>5000)return;
+    const from=window.navigation?.activation?.from?.url;
+    const node=start.detail&&isSite(location.pathname)?document.querySelector('.ops-main h1'):
+      !start.detail&&location.pathname==='/websites'&&from?identity(new URL(from).pathname):null;
+    if(!node)return;
+    const end=node.getBoundingClientRect();
+    if(!end.height||end.y<0||end.y>innerHeight)return;
+    node.animate([{transform:'translate('+(start.x-end.x)+'px,'+(start.y-end.y)+'px) scale('+start.height/end.height+')',transformOrigin:'left top'},
+      {transform:'none',transformOrigin:'left top'}],{duration:285,easing:ease});
+  });
   function success(el){
     if(!el||!motion())return;
     el.querySelector('.draw-check')?.remove();

@@ -608,8 +608,6 @@ body.siteops-workspace .notice-stack button.ops-toast:nth-last-child(3) {z-index
 @keyframes toast-rise {from{translate:0 8px;clip-path:inset(100% 0 0 0)}}
 @keyframes step-fill {from{scale:0 1}}
 @media(prefers-reduced-motion:no-preference) {
-  html:not(.theme-switch)::view-transition-new(root) {animation:none}
-  ::view-transition-group(website-identity){animation-duration:.3s;animation-timing-function:ease-in-out}
   .siteops-workspace .ops-main :is(.ui-empty,.ui-feedback,.security-insights) {animation:mask-in .21s ease-in-out}
   .siteops-workspace :is(.workspace-search-hit,.security-sites li,.hub-box .hub-item,#websiteRows tr):nth-child(-n+5) {animation:roll-in .15s ease-in-out backwards}
   .siteops-workspace :is(.workspace-search-hit,.security-sites li,.hub-box .hub-item,#websiteRows tr):nth-child(2){animation-delay:30ms}

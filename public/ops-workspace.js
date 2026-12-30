@@ -277,7 +277,10 @@
    const rect=theme.getBoundingClientRect();
    document.documentElement.style.setProperty('--mode-origin',(rect.right-22)+'px '+(rect.y+rect.height/2)+'px');
    document.documentElement.classList.add('theme-switch');
-   document.startViewTransition(change).finished.finally(()=>document.documentElement.classList.remove('theme-switch'));
+   const wipe=document.startViewTransition(change);
+   wipe.ready.catch(()=>{});
+   const cleanup=()=>document.documentElement.classList.remove('theme-switch');
+   wipe.finished.then(cleanup,cleanup);
  });
  const star=document.createElement('button');star.type='button';star.className='ghost hub-star';
  document.querySelector('.ops-top-actions')?.prepend(star);
