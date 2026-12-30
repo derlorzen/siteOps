@@ -44,7 +44,7 @@
 .workspace-search-hit {color:var(--ink)}
 .workspace-search-hit-icon,.siteops-workspace .workspace-search-trigger kbd {background:var(--surface-subtle)}
 .workspace-search-hit:hover,.workspace-search-hit.selected {background:var(--desk-soft);border-color:var(--line-control)}
-@keyframes reveal-search {from{opacity:.15;clip-path:inset(0 40% 90% 40% round 20px);translate:var(--search-x) -4svh;scale:.84}to{clip-path:inset(0 round 16px)}}
+@keyframes reveal-search {from{clip-path:inset(0 40% 90% 40% round 20px);translate:var(--search-x) -4svh;scale:.84}to{clip-path:inset(0 round 16px)}}
 @media(prefers-reduced-motion:no-preference){
   .workspace-search-dialog[open] {animation:reveal-search .18s ease-in-out}
 }

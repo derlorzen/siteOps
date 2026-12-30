@@ -674,6 +674,16 @@ test(
     await page.locator('#siteopsThemeHex').fill('#FFFF00');
     const accentA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     accessibility.push({ path: '/settings#yellow-accent', width: 1440, violations: accentA11y.violations });
+    // Foreground and accent must change together, including intermediate luminance choices.
+    const saveAccent = page.locator('.siteops-theme-save');
+    for (const [hex, ink] of [
+      ['#777777', 'rgb(0, 0, 0)'],
+      ['#2465E8', 'rgb(255, 255, 255)'],
+      ['#FFFF00', 'rgb(17, 24, 39)']
+    ]) {
+      await page.locator('#siteopsThemeHex').fill(hex);
+      assert.equal(await saveAccent.evaluate(el => getComputedStyle(el).color), ink);
+    }
     await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.locator('#toggleTheme').click();

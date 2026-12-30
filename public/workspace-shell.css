@@ -313,7 +313,7 @@ body.siteops-workspace :is(button,.btn):not(:disabled){cursor:pointer}
 body.siteops-workspace :is(code,pre,kbd,time,.ui-meta,.siteops-build-sidebar,.health-summary) {font-variant-numeric:tabular-nums slashed-zero}
 body.siteops-workspace :is(button,.btn,.ops-top-new):active:not(:disabled) {scale:.97}
 body.siteops-workspace :is(.ops-nav-item,summary,button,.btn,.hub-item,.hub-stat,.ops-top-new) {
-  transition:background-color 150ms ease-in-out,color 150ms ease-in-out,scale 130ms ease-in-out;
+  transition:scale 130ms ease-in-out; /* Keep text and background contrast paired on accent changes. */
 }
 body.siteops-workspace .ops-main :is(button,.btn,.button){min-height:44px;overflow-wrap:anywhere}
 body.siteops-workspace .ops-main :is(.callout,.ops-diagnosis,.ui-feedback){border:1px solid var(--line)}
@@ -472,7 +472,7 @@ nav.gliding::after {content:'';position:absolute;left:0;bottom:0;height:3px;bord
 }
 @keyframes waiting {to{opacity:.45}}
 @keyframes busy-bar {0%{translate:-100%}100%{translate:100%}}
-@keyframes appear {from{opacity:0;translate:0 4px}}
+@keyframes appear {from{translate:0 4px}}
 @keyframes success-pulse {35%{background-color:var(--desk-soft)}}
 @keyframes mode-wipe {from{clip-path:circle(0 at var(--mode-origin))}to{clip-path:circle(150vmax at var(--mode-origin))}}
 @media(prefers-reduced-motion:no-preference){
