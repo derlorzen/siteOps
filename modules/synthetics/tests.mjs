@@ -269,7 +269,6 @@ export async function syntheticStatus(siteId) {
     tests
   };
 }
-let syntheticWorkerRunning = false;
 export async function scheduleSyntheticValidation(site) {
   if (!cfg.browserRunnerUrl || !cfg.browserRunnerToken) return { scheduled: 0, reason: 'runner_not_configured' };
   const delaySeconds = site.deployment_mode === 'hostinger_git' ? 120 : 10,
@@ -277,25 +276,24 @@ export async function scheduleSyntheticValidation(site) {
   const r = await q('update synthetic_tests set next_run_at=? where site_id=? and enabled=1', [nextRun, site.id]);
   return { scheduled: Number(r.meta?.affectedRows || 0), delaySeconds };
 }
-export function startSyntheticWorker() {
-  setInterval(async () => {
-    if (syntheticWorkerRunning || !cfg.browserRunnerUrl || !cfg.browserRunnerToken) return;
-    syntheticWorkerRunning = true;
+async function runDueTests() {
+  if (!cfg.browserRunnerUrl || !cfg.browserRunnerToken) return;
+  const tests = (
+    await q(
+      `select t.* from synthetic_tests t join sites s on s.id=t.site_id where t.enabled=1 and s.enabled=1 and ((t.next_run_at is not null and t.next_run_at<=now()) or (t.next_run_at is null and (t.last_run_at is null or timestampdiff(second,t.last_run_at,now())>=t.interval_seconds))) order by coalesce(t.next_run_at,t.last_run_at,'1970-01-01 00:00:00') limit 20`
+    )
+  ).rows;
+  for (const t of tests) {
     try {
-      const tests = (
-        await q(
-          `select t.* from synthetic_tests t join sites s on s.id=t.site_id where t.enabled=1 and s.enabled=1 and ((t.next_run_at is not null and t.next_run_at<=now()) or (t.next_run_at is null and (t.last_run_at is null or timestampdiff(second,t.last_run_at,now())>=t.interval_seconds))) order by coalesce(t.next_run_at,t.last_run_at,'1970-01-01 00:00:00') limit 20`
-        )
-      ).rows;
-      for (const t of tests) {
-        try {
-          await runSyntheticTest(t.id, { actor: 'scheduler' });
-        } catch (e) {
-          console.error('synthetic', t.name, e);
-        }
-      }
-    } finally {
-      syntheticWorkerRunning = false;
+      await runSyntheticTest(t.id, { actor: 'scheduler' });
+    } catch (e) {
+      console.error('synthetic', t.name, e);
     }
-  }, cfg.syntheticWorkerInterval).unref();
+  }
 }
+export const syntheticWorker = {
+  name: 'synthetics',
+  every: cfg.syntheticWorkerInterval,
+  atStart: false,
+  run: runDueTests
+};

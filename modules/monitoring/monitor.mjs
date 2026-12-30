@@ -301,26 +301,19 @@ export async function listMonitorChecks(siteId, limit = 50) {
     )
   ).rows;
 }
-let monitorRunning = false;
-export function startMonitor() {
-  setInterval(async () => {
-    if (monitorRunning) return;
-    monitorRunning = true;
+// Every website that is due according to its own interval.
+async function checkDueSites() {
+  const sites = (
+    await q(
+      `select s.* from sites s left join monitor_state ms on ms.site_id=s.id where s.enabled=1 and s.monitor_enabled=1 and (ms.last_check_at is null or timestampdiff(second,ms.last_check_at,now())>=s.monitor_interval_seconds)`
+    )
+  ).rows;
+  for (const site of sites) {
     try {
-      const sites = (
-        await q(
-          `select s.* from sites s left join monitor_state ms on ms.site_id=s.id where s.enabled=1 and s.monitor_enabled=1 and (ms.last_check_at is null or timestampdiff(second,ms.last_check_at,now())>=s.monitor_interval_seconds)`
-        )
-      ).rows;
-      for (const site of sites) {
-        try {
-          await processMonitor(site);
-        } catch (e) {
-          console.error('monitor', site.domain, e);
-        }
-      }
-    } finally {
-      monitorRunning = false;
+      await processMonitor(site);
+    } catch (e) {
+      console.error('monitor', site.domain, e);
     }
-  }, cfg.workerInterval).unref();
+  }
 }
+export const monitorWorker = { name: 'monitoring', every: cfg.workerInterval, atStart: false, run: checkDueSites };

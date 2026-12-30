@@ -15,8 +15,7 @@ import {
   videoAutopilotService,
   videoStudioService,
   videoSuiteService,
-  youtubeService,
-  youtubeWorker
+  youtubeService
 } from '../core/services.mjs';
 import { getSite, listSites } from '../websites/sites.mjs';
 
@@ -32,8 +31,7 @@ export function registerMediaRoutes(app) {
   registerYouTubeRoutes(app, youtubeService, {
     page,
     render: () => renderYouTube(buildInfo.build),
-    origin: () => new URL(cfg.publicBaseUrl).origin,
-    worker: youtubeWorker
+    origin: () => new URL(cfg.publicBaseUrl).origin
   });
   app.get('/search-console', async (_req, reply) => {
     const [sites, status, overview] = await Promise.all([

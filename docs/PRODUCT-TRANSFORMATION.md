@@ -71,7 +71,7 @@ CI prüft Matrix-Drift, Produktsuite und MySQL-Integration und archiviert Screen
 - Backup-Jobs laufen im Webprozess. Nach Prozessabbruch wird ihr Zustand als unbekannt kenntlich; unklare externe Sicherungen werden nicht automatisch wiederholt. Garantierte Ausführung unabhängig vom Webprozess erfordert einen separaten Worker.
 - Die Gestaltung wurde modulübergreifend vereinheitlicht. Seltene Dialoge, alle Kundendatenkombinationen und Screenreader wurden nicht vollständig manuell geprüft. axe ist keine WCAG-Zertifizierung.
 - Der vollständige Katalog wurde lokal validiert. Praktische Discovery-Größe und Darstellung mit 237 Tools in externen Clients gehören zur Live-Abnahme.
-- Die große `app.mjs` ist schrittweise entkoppelt, nicht vollständig neu geschrieben. Kein Frameworkwechsel.
+- Die große `app.mjs` ist in Bereiche unter `modules/` aufgeteilt, nicht neu geschrieben ([Aufbau](ARCHITEKTUR.md)). Kein Frameworkwechsel.
 
 ## Einführung und Rücknahme
 

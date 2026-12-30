@@ -9,6 +9,7 @@ import { registerCmsRoutes } from '../cms/routes.mjs';
 import { registerLorzoBaseArea } from '../coolify/lorzobase.mjs';
 import { registerCoolifyRoutes } from '../coolify/routes.mjs';
 import { cfg } from '../core/config.mjs';
+import { db } from '../core/database.mjs';
 import { migrate } from '../core/migrations.mjs';
 import { actionApprovals } from '../core/services.mjs';
 import { registerHostingRoutes } from '../hosting/routes.mjs';
@@ -105,4 +106,13 @@ export async function start() {
   const app = await buildApplication();
   await app.listen({ host: cfg.host, port: cfg.port });
   app.log.info({ port: cfg.port, host: cfg.host }, 'SiteOps listening');
+  // A rollout sends SIGTERM and kills the container about ten seconds later. Until then finish
+  // open requests and the current round of each worker instead of breaking off in the middle.
+  for (const signal of ['SIGTERM', 'SIGINT'])
+    process.once(signal, async () => {
+      setTimeout(() => process.exit(0), 8000).unref();
+      await app.close();
+      await db.end();
+      process.exit(0);
+    });
 }

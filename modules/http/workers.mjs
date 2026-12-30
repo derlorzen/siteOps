@@ -1,54 +1,48 @@
-import { startBackupWorker } from '../backup/backups.mjs';
+import { createScheduler } from '../../lib/scheduler.mjs';
+import { backupWorker } from '../backup/backups.mjs';
+import { locks } from '../core/database.mjs';
 import {
-  videoAutopilotService,
-  youtubeWorker,
-  searchConsoleService,
-  calendarBridge,
-  mailService,
   billingWorkflows,
+  calendarBridge,
   cmsController,
-  sslService,
+  coolifyDeployer,
   coolifyService,
-  coolifyDeployer
+  mailService,
+  searchConsoleService,
+  sslService,
+  videoAutopilotService,
+  youtubeWorker
 } from '../core/services.mjs';
-import { startMonitor } from '../monitoring/monitor.mjs';
-import { startSyntheticWorker } from '../synthetics/tests.mjs';
+import { monitorWorker } from '../monitoring/monitor.mjs';
+import { syntheticWorker } from '../synthetics/tests.mjs';
 import { changeApplyJobs } from '../websites/changes.mjs';
 
-export function startWorkers(app, { lorzoBase }) {
-  const stopVideoAutopilot = videoAutopilotService.startWorker();
-  app.addHook('onClose', async () => stopVideoAutopilot());
+const MINUTE = 60_000;
 
-  youtubeWorker.start();
-  const stopSearchConsole = searchConsoleService.start();
-  app.addHook('onClose', async () => stopSearchConsole());
+// Everything SiteOps does without a request. Name, pause and lock are stated at each worker.
+export const backgroundWorkers = ({ lorzoBase }) => [
+  monitorWorker,
+  backupWorker,
+  syntheticWorker,
+  changeApplyJobs.worker,
+  cmsController.worker,
+  sslService.worker,
+  coolifyService.worker,
+  coolifyDeployer.worker,
+  lorzoBase.monitor.worker,
+  calendarBridge.worker,
+  searchConsoleService.worker,
+  videoAutopilotService.worker,
+  youtubeWorker.worker,
+  { name: 'mail-archive', every: 24 * 60 * MINUTE, run: () => mailService.cleanup() },
+  // The rules themselves are locked in the database, overdue ones also run right after a start.
+  { name: 'billing-recurring', every: 15 * MINUTE, run: () => billingWorkflows.runRecurring() },
+  { name: 'billing-due', every: 15 * MINUTE, run: () => billingWorkflows.notifyDue() }
+];
 
-  const stopLorzoBase = lorzoBase.monitor.start();
-  app.addHook('onClose', async () => stopLorzoBase());
-
-  const stopCalendarBridge = calendarBridge.start();
-  app.addHook('onClose', async () => stopCalendarBridge());
-
-  startMonitor();
-  mailService.cleanup().catch(() => console.warn('Mail archive cleanup failed'));
-  setInterval(() => {
-    mailService.cleanup().catch(() => console.warn('Mail archive cleanup failed'));
-  }, 86400000).unref();
-  // Durable, DB-locked maintenance rules; process overdue rules after startup as well.
-  billingWorkflows.runRecurring().catch(error => console.error('recurring billing startup', error));
-  billingWorkflows.notifyDue().catch(error => console.error('billing due reminder startup', error));
-  setInterval(
-    () => {
-      billingWorkflows.runRecurring().catch(error => console.error('recurring billing worker', error));
-      billingWorkflows.notifyDue().catch(error => console.error('billing due reminder worker', error));
-    },
-    15 * 60 * 1000
-  ).unref();
-  startBackupWorker();
-  changeApplyJobs.startWorker();
-  startSyntheticWorker();
-  cmsController.startWorker();
-  sslService.startWorker();
-  coolifyService.startWorker();
-  coolifyDeployer.startWorker();
+export function startWorkers(app, services) {
+  const scheduler = createScheduler({ locks });
+  for (const worker of backgroundWorkers(services)) scheduler.add(worker);
+  scheduler.start();
+  app.addHook('onClose', () => scheduler.stop());
 }

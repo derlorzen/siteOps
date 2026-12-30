@@ -36,8 +36,9 @@ test('migrate() applies every migration file and is idempotent on re-run', { ski
   await checkProjectDeletionMysql(db);
   const { checkLorzoBaseMysql, checkWorkerLocks } = await import('./lorzobase-mysql.mjs');
   await checkWorkerLocks();
-  const { checkSslRemoveMysql } = await import('./allinkl-ssl-mysql.mjs');
+  const { checkSslRemoveMysql, checkSslRetriesMysql } = await import('./allinkl-ssl-mysql.mjs');
   await checkSslRemoveMysql(db);
+  await checkSslRetriesMysql(db);
   await checkLorzoBaseMysql(db);
 
   // Serialize this check with migrations and other database fixtures. It exercises
