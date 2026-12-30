@@ -98,7 +98,7 @@ jobs:
         run: node --test test/product-browser.test.mjs test/video-suite-browser.test.mjs test/video-workflow-browser.test.mjs test/analytics-browser.test.mjs test/search-console-guidance-browser.test.mjs test/youtube-browser.test.mjs
       - name: Product QA screenshots and accessibility findings
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: siteops-product-qa-${{ matrix.node }}
           path: |
