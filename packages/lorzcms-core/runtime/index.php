@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 
 use SiteCms\{Admin,Api,Html,HttpError,Media,Setup};
+$reporter = LORZCMS_ROOT.'/config/siteops-security.php';
+if (is_file($reporter)) {
+    try { require_once $reporter; } catch (\Throwable) { error_log('SiteOps security reporter unavailable'); }
+}
 $path=parse_url($_SERVER['REQUEST_URI'] ?? '/',PHP_URL_PATH) ?: '/';
 $method=$_SERVER['REQUEST_METHOD'] ?? 'GET';
 header('X-Content-Type-Options: nosniff');header('Referrer-Policy: strict-origin-when-cross-origin');

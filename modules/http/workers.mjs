@@ -20,7 +20,7 @@ import { changeApplyJobs } from '../websites/changes.mjs';
 const MINUTE = 60_000;
 
 // Everything SiteOps does without a request. Name, pause and lock are stated at each worker.
-export const backgroundWorkers = ({ lorzoBase }) => [
+export const backgroundWorkers = ({ lorzoBase, security }) => [
   monitorWorker,
   backupWorker,
   syntheticWorker,
@@ -34,6 +34,7 @@ export const backgroundWorkers = ({ lorzoBase }) => [
   searchConsoleService.worker,
   videoAutopilotService.worker,
   youtubeWorker.worker,
+  ...security.workers,
   { name: 'mail-archive', every: 24 * 60 * MINUTE, run: () => mailService.cleanup() },
   // The rules themselves are locked in the database, overdue ones also run right after a start.
   { name: 'billing-recurring', every: 15 * MINUTE, run: () => billingWorkflows.runRecurring() },

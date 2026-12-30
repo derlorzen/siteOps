@@ -1,3 +1,4 @@
+import { renderSecurity } from '../lib/security-ui.mjs';
 import { searchConsoleSetup } from '../lib/search-console-setup.mjs';
 /* global document, innerWidth, getComputedStyle */
 import test from 'node:test';
@@ -189,9 +190,22 @@ test(
       backupPolls = 0;
     await page.route('https://siteops.test/**', async route => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/assets/plex-latin.woff2')
+        return route.fulfill({
+          contentType: 'font/woff2',
+          body: await readFile(
+            new URL(
+              import.meta.resolve('@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2')
+            )
+          )
+        });
       if (url.pathname.startsWith('/assets/'))
         return route.fulfill({
-          contentType: url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript',
+          contentType: url.pathname.endsWith('.svg')
+            ? 'image/svg+xml'
+            : url.pathname.endsWith('.css')
+              ? 'text/css'
+              : 'text/javascript',
           body: await readFile(new URL('../public/' + url.pathname.slice(8), import.meta.url), 'utf8')
         });
       if (url.pathname.startsWith('/api/')) {
@@ -342,6 +356,20 @@ test(
       else {
         const renders = {
           '/': ['Arbeitszentrale', () => renderWorkHome(overview)],
+          '/security': [
+            'Sicherheit',
+            () =>
+              renderSecurity({
+                days: 7,
+                sources: [
+                  { id: 'local', source: 'local', name: 'SiteOps', domain: 'siteops.test', enabled: 1 },
+                  { id, name: 'Nordlicht', domain: 'nordlicht.test' }
+                ],
+                stats: [{ source_id: 'local', config_hits: 12, limited_hits: 3 }],
+                trend: [{ bucket: 1, hits: 12 }],
+                logs: [{ source_id: 'local', stamp: 1770000000, config_hits: 12, limited_hits: 3 }]
+              })
+          ],
           '/websites': ['Websites', () => renderWebsiteList(portfolio)],
           '/lorzcms': ['LorzCMS', () => renderCmsWorkspace(cms, escapeHtml)],
           '/hosting': [
@@ -392,6 +420,7 @@ test(
     const paths = [
       '/',
       '/websites',
+      '/security',
       '/setup',
       '/sites/nordlicht',
       '/sites/nordlicht/files',
@@ -477,6 +506,9 @@ test(
     await page.keyboard.press('Control+k');
     await page.locator('.workspace-search-dialog[open]').waitFor();
     await page.keyboard.press('Escape');
+    await page.locator('#websiteReset').click();
+    await page.waitForFunction(() => document.querySelectorAll('#websiteRows tr').length === 2);
+    assert.equal(await page.locator('#websiteFilters input').inputValue(), '');
     await page.goto('https://siteops.test/video-suite');
     assert.equal(await page.locator('.suite-journey').count(), 1);
     assert.equal(await page.locator('.siteops-sidebar [data-suite-nav]').count(), 0);
@@ -658,7 +690,60 @@ test(
     await page.locator('#siteopsThemeHex').fill('#FFFF00');
     const accentA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     accessibility.push({ path: '/settings#yellow-accent', width: 1440, violations: accentA11y.violations });
+    // Foreground and accent must change together, including intermediate luminance choices.
+    const saveAccent = page.locator('.siteops-theme-save');
+    for (const [hex, ink] of [
+      ['#777777', 'rgb(0, 0, 0)'],
+      ['#2465E8', 'rgb(255, 255, 255)'],
+      ['#FFFF00', 'rgb(17, 24, 39)']
+    ]) {
+      await page.locator('#siteopsThemeHex').fill(hex);
+      assert.equal(await saveAccent.evaluate(el => getComputedStyle(el).color), ink);
+    }
     await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.locator('#toggleTheme').click();
+    assert.equal(await page.locator('#toggleTheme').getAttribute('aria-pressed'), 'true');
+    for (const path of ['/', '/websites', '/settings#alerts', '/ai']) {
+      await page.goto('https://siteops.test' + path);
+      await page.waitForSelector('body.ops-night');
+      const report = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+      accessibility.push({ path: path + ' dark', width: 1440, violations: report.violations });
+    }
+    await page.goto('https://siteops.test/settings#alerts');
+    await page.locator('#toggleTheme').click();
+    await page.setViewportSize({ width: 360, height: 740 });
+    const email = page.locator('[name=alertEmail]');
+    await email.fill('test@siteops.test');
+    for (const key of ['system', 'backups', 'defaults', 'seo', 'alerts']) {
+      await page.locator('.settings-tabs [href="#' + key + '"]').click();
+      await page
+        .locator('[data-settings="' + key + '"]')
+        .first()
+        .waitFor({ state: 'visible' });
+      assert.equal(await page.locator('[data-settings]:visible').count(), key === 'seo' ? 2 : 1);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    }
+    assert.equal(await email.inputValue(), 'test@siteops.test');
+    // Check both the release-to-cancel path and the keyboard gesture without deleting anything.
+    await page.evaluate(() => {
+      const sample = document.createElement('form');
+      sample.id = 'gesture-test';
+      sample.innerHTML = '<button data-hold-delete>Zum Löschen halten</button>';
+      sample.addEventListener('submit', e => {
+        e.preventDefault();
+        sample.dataset.count = String(Number(sample.dataset.count || 0) + 1);
+      });
+      document.querySelector('#siteopsMain').prepend(sample);
+    });
+    const hold = page.locator('#gesture-test button');
+    await hold.click();
+    assert.equal(await page.locator('#gesture-test').getAttribute('data-count'), null);
+    await hold.focus();
+    await page.keyboard.down('Space');
+    await page.locator('#gesture-test[data-count="1"]').waitFor({ state: 'attached', timeout: 3000 });
+    await page.keyboard.up('Space');
+    assert.equal(await page.locator('#gesture-test').getAttribute('data-count'), '1');
     await writeFile(
       output + '/report.json',
       JSON.stringify(

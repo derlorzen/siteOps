@@ -2,7 +2,7 @@
 
 Automatisch aus den tatsächlichen Fastify-Routen, der zentralen MCP-Registrierung und der Angabe an jeder Route (`lib/capability-route.mjs`) erzeugt. Neu erzeugen: `npm run capabilities`. API-Routen ohne Angabe sowie nicht existierende MCP-Tools lassen den Abdeckungstest fehlschlagen.
 
-Bestand: 327 API-Funktionen, 273 MCP-Tools, 66 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
+Bestand: 328 API-Funktionen, 273 MCP-Tools, 67 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
 
 Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Einstieg und Service benennen ihren Arbeitskontext. Bei zusammengesetzten Abläufen können mehrere Tool-Aufrufe erforderlich sein. Einzelne Credential- und Binärtransferwege bleiben bewusst im Dashboard. Die Spalte Freigabe beschreibt den Modus `required`; im Direktmodus entfällt die zusätzliche Freigabe, außer beim Zurücksetzen einer Rechnung.
 
@@ -177,6 +177,7 @@ Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Ein
 | search-console | /mcp-info | search_console_sync | POST /api/search-console/sites/:site/sync | search_console_sync | Ändern | Keine zusätzliche | Zugeordnet |  |
 | search-console | /mcp-info | search_console_unlink | POST /api/search-console/sites/:site/unlink | search_console_unlink | Ändern | Keine zusätzliche | Zugeordnet |  |
 | search-console | /mcp-info | search_console_status | GET /api/search-console/status | search_console_status | Lesen | Keine zusätzliche | Zugeordnet |  |
+| security | /security | Dashboard-Administration | POST /api/security/sources/:site | – | Ändern | Gebundene Freigabe | Begründete Ausnahme | Nur per Dashboard-Freigabe. Die einmalige PHP-Konfiguration darf nicht in einem KI-Protokoll landen. |
 | seo | /websites | seo_page | GET /api/seo-pages/:id | seo_page | Lesen | Keine zusätzliche | Zugeordnet |  |
 | seo | /websites | seo_run_status | GET /api/seo-runs/:id | seo_run_status | Lesen | Keine zusätzliche | Zugeordnet |  |
 | seo | /websites | seo_start | POST /api/sites/:site/seo-runs | seo_start | Ändern | Gebundene Freigabe | Zugeordnet |  |

@@ -15,6 +15,7 @@ export async function sendAlert(subject, text, metadata = {}) {
     jobs.push({
       channel: 'webhook',
       promise: fetch(cfg.webhook, {
+        signal: AbortSignal.timeout(10000),
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ source: 'siteops', subject, text, timestamp: new Date().toISOString() })

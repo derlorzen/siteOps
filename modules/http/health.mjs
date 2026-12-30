@@ -39,8 +39,7 @@ export function registerHealthRoutes(app, { databaseReady, databaseError }) {
       port: cfg.port,
       database: { engine: 'mysql', ready: databaseReady, error: databaseError },
       backup: {
-        configured: Boolean(cfg.githubBackupRepo && cfg.githubBackupToken),
-        repository: cfg.githubBackupRepo || null
+        configured: Boolean(cfg.githubBackupRepo && cfg.githubBackupToken)
       },
       mcpAuth: { oauth: true, legacyBearer: Boolean(cfg.mcpToken), issuer: oauthIssuer() },
       baseUrl: cfg.publicBaseUrl,

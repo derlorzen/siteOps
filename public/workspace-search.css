@@ -35,3 +35,16 @@
  .workspace-search-dialog{top:5dvh;max-height:85dvh}
  .workspace-search-results{max-height:66dvh}
 }
+
+.workspace-search-dialog .workspace-search-field:focus-within {box-shadow:inset 0 -2px var(--desk-blue)}
+.workspace-search-dialog :is(.workspace-search-footer,.workspace-search-empty,.workspace-search-hit-type,.workspace-search-hit-content small) {color:var(--ink-muted)}
+.workspace-search-dialog .workspace-search-empty {text-align:left;padding:20px 12px;font-size:14px}
+.workspace-search-dialog .workspace-search-close {min-width:44px;min-height:44px;color:var(--ink-secondary);background:var(--surface-subtle)}
+.siteops-workspace .workspace-search-field input {font-size:16px;color:var(--ink)!important}
+.workspace-search-hit {color:var(--ink)}
+.workspace-search-hit-icon,.siteops-workspace .workspace-search-trigger kbd {background:var(--surface-subtle)}
+.workspace-search-hit:hover,.workspace-search-hit.selected {background:var(--desk-soft);border-color:var(--line-control)}
+@keyframes reveal-search {from{clip-path:inset(0 40% 90% 40% round 20px);translate:var(--search-x) -4svh;scale:.84}to{clip-path:inset(0 round 16px)}}
+@media(prefers-reduced-motion:no-preference){
+  .workspace-search-dialog[open] {animation:reveal-search .18s ease-in-out}
+}

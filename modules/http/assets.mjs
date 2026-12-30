@@ -40,6 +40,7 @@ const PLAIN = [
   'project-review.js',
   'search-console.css',
   'search-console.js',
+  'security-center.js',
   'website-files.js',
   'website-rows.js',
   'youtube.css',

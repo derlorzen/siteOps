@@ -14,6 +14,7 @@
   const api = async (url, method = 'GET', data) => {
     const r = await fetch(url, {
       method,
+      signal:AbortSignal.timeout(method==='GET'?30000:120000),
       credentials: 'same-origin',
       headers: data ? { 'content-type': 'application/json' } : {},
       body: data ? JSON.stringify(data) : undefined
@@ -477,13 +478,15 @@
   checkRenderer();
   loadPolicy();
   reload();
+  let polling=false;
   setInterval(() => {
-    if (document.visibilityState === 'visible' && jobs.some(j => ['running', 'queued'].includes(j.status))) {
+    if (!polling && document.visibilityState === 'visible' && jobs.some(j => ['running', 'queued'].includes(j.status))) {
+      polling=true;
       Promise.all(
         jobs
           .filter(j => ['running', 'queued'].includes(j.status))
           .map(j => api('/api/video-studio/jobs/' + encodeURIComponent(j.id)).catch(() => null))
-      ).then(reload);
+      ).then(reload).catch(()=>msg('Aktualisierung fehlgeschlagen. Neuer Versuch folgt.',true)).finally(()=>{polling=false;});
     }
   }, 12000);
 })();

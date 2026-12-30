@@ -68,7 +68,7 @@ export async function searchText(siteId, needle, { maxFiles = 50, maxBytes = 524
     for (const e of await remote.list(joinRemote(site.remote_root, rel))) {
       if (scanned >= maxFiles) break;
       const child = rel ? rel + '/' + e.name : e.name;
-      if (excluded(child)) continue;
+      if (excluded(child) || !websitePathAllowed(child)) continue;
       if (e.type === 'directory') {
         await walk(child);
         continue;

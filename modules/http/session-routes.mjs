@@ -4,8 +4,9 @@ import { q } from '../core/database.mjs';
 import { mcpAuth } from '../mcp/auth.mjs';
 import { recordAudit, mcpToolFromBody } from '../settings/audit.mjs';
 
-export function registerSessionRoutes(app) {
+export function registerSessionRoutes(app, { security }) {
   const dashboardSessions = createDashboardSessions({
+    onFailedLogin: () => security.track('login'),
     q,
     baseUrl: () => cfg.publicBaseUrl,
     username: () => cfg.dashboardUser,
@@ -30,6 +31,7 @@ export function registerSessionRoutes(app) {
       oauthPublic ||
       (path === '/project-review' && req.method === 'GET') ||
       (path === '/project-review/read' && req.method === 'POST') ||
+      path === '/robots.txt' ||
       path === '/login' ||
       path === '/impressum' ||
       path === '/datenschutz' ||
@@ -38,12 +40,14 @@ export function registerSessionRoutes(app) {
       path.startsWith('/calendar/feed/')
     )
       return;
+    if (req.method === 'POST' && req.routeOptions.url === '/security/report') return;
     if (path === '/mcp') {
       if (!(await mcpAuth(req, reply))) return reply;
     } else if (!(await dashboardSessions.guard(req, reply))) return reply;
   });
   app.addHook('onResponse', async (req, reply) => {
-    if (req.method === 'GET') return;
+    if (req.method === 'GET' || req.routeOptions.url === '/security/report' || req.securityProbe) return;
+    if (req.routeOptions.url === '/login' && reply.statusCode === 429) security.track('login', true);
     const path = req.url.split('?')[0];
     if (path.startsWith('/assets/')) return;
     const auth = req.siteopsAuth;
@@ -52,7 +56,7 @@ export function registerSessionRoutes(app) {
       actor: auth?.subject || null,
       clientId: auth?.clientId || null,
       method: req.method,
-      path,
+      path: req.routeOptions.url || 'unmatched',
       mcpTool: path === '/mcp' ? mcpToolFromBody(req.body) : null,
       statusCode: reply.statusCode,
       ip: req.ip
@@ -64,7 +68,7 @@ export function registerSessionRoutes(app) {
   ])
     app.get(path, (_req, reply) => dashboardSessions.legalPage(reply, title));
   app.get('/login', (req, reply) => dashboardSessions.loginPage(req, reply));
-  app.post('/login', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, (req, reply) =>
+  app.post('/login', { bodyLimit: 65536, config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, (req, reply) =>
     dashboardSessions.loginSubmit(req, reply)
   );
   app.get('/logout', (req, reply) => dashboardSessions.logoutPage(req, reply));

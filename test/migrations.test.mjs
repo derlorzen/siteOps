@@ -40,6 +40,32 @@ test('migrate() applies every migration file and is idempotent on re-run', { ski
   await checkSslRemoveMysql(db);
   await checkSslRetriesMysql(db);
   await checkLorzoBaseMysql(db);
+  const { securityCenter } = await import('../lib/security-center.mjs');
+  const security = securityCenter({ db, baseUrl: 'https://test.example' });
+  const sid = (await import('node:crypto')).randomUUID();
+  await db.query(
+    "INSERT INTO sites(id,slug,name,domain,protocol,host,port,username,encrypted_credentials,remote_root) VALUES(?,?,?,'security.example','sftp','test.example',22,'test','test','/')",
+    [sid, sid, sid]
+  );
+  try {
+    const token = file => file.match(/report', '([\w-]{43})'/)[1];
+    const first = token(await security.configure(sid, 'issue'));
+    const packet = { batch: 'f'.repeat(32), counts: { config: 8, limited: 3 } };
+    assert.equal(await security.accept(first, packet), true);
+    assert.equal(await security.accept(first, packet), true);
+    const snapshot = await security.overview({ site: sid, days: '1' });
+    assert.equal(snapshot.logs.length, 1);
+    assert.equal(Number(snapshot.stats[0].config_hits), 8);
+    assert.equal(Number(snapshot.trend[0].hits), 8);
+    const second = token(await security.configure(sid, 'rotate'));
+    assert.equal(await security.accept(first, packet), false);
+    assert.equal(await security.accept(second, { batch: 'a'.repeat(32), counts: {} }), true);
+    await security.configure(sid, 'disable');
+    assert.equal(await security.accept(second, packet), false);
+  } finally {
+    await db.query('DELETE FROM sites WHERE id=?', [sid]);
+  }
+  assert.equal((await db.query('SELECT id FROM security_sources WHERE site_id=?', [sid]))[0].length, 0);
 
   // Serialize this check with migrations and other database fixtures. It exercises
   // the real policy row lock, so mocks cannot hide overspending under concurrency.

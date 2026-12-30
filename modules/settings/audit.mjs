@@ -16,7 +16,7 @@ export async function recordAudit(entry) {
       ]
     );
   } catch (e) {
-    console.error('audit log write failed', e);
+    console.error('audit log write failed', e.code);
   }
 }
 export async function auditLogList(limit = 200) {

@@ -33,6 +33,7 @@ import { registerCoolifyWebsite } from '../coolify/websites.mjs';
 import { cfg } from './config.mjs';
 import { q, db, locks } from './database.mjs';
 import { encrypt, decrypt, key } from './secrets.mjs';
+import { sendAlert } from '../monitoring/alerts.mjs';
 import { storeSetting } from '../settings/settings.mjs';
 import { connectSite } from '../websites/connections.mjs';
 import { getSite, createSite, listSites } from '../websites/sites.mjs';
@@ -107,7 +108,7 @@ export const billingWorkflows = createBillingWorkflows({
 export const workspaceSearch = createWorkspaceSearch({ db });
 export const toolsService = createToolsService(db);
 export const calendarBridge = createCalendarBridge({ db, encrypt, decrypt, publicBaseUrl: () => cfg.publicBaseUrl });
-export const aiUsage = createAiUsage({ db });
+export const aiUsage = createAiUsage({ db, notify: sendAlert });
 export const backupJobs = createBackupJobs({
   db,
   getSite,

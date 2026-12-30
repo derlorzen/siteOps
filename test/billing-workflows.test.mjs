@@ -77,3 +77,25 @@ test('public workflows JavaScript parses', async () => {
   const script = await readFile(new URL('../public/billing-workflows.js', import.meta.url), 'utf8');
   assert.doesNotThrow(() => new vm.Script(script));
 });
+
+test('incident and recurring tasks use a MySQL-compatible alias and persist the calculated position', async () => {
+  const id = randomUUID();
+  const { api, calls } = setup(sql => {
+    if (
+      sql.includes('FROM project_sites') ||
+      sql.includes('FROM customer_projects') ||
+      sql.startsWith('SELECT id FROM billing_recurring_rules')
+    )
+      return [{ id }];
+    if (sql.startsWith('SELECT * FROM billing_recurring_rules'))
+      return [{ id, enabled: 1, next_run_at: new Date(0), project_id: id, task_name: 'Check', every_days: 1 }];
+    if (sql.includes('AS next_position FROM project_tasks')) return [{ next_position: '4000' }];
+    return [];
+  });
+  assert.equal((await api.incidentOpened(randomUUID(), id, 'example.test', {})).linked, true);
+  assert.equal((await api.runRecurring()).created, 1);
+  assert.deepEqual(
+    calls.filter(c => c.sql.startsWith('INSERT INTO project_tasks')).map(c => c.values.at(-1)),
+    [4000, 4000]
+  );
+});
