@@ -1238,6 +1238,11 @@ The most common missing values are:
 
 ## Database connection fails
 
+As of 2.4.1 the web process keeps checking a temporarily unreachable database every 30 seconds after the initial backoff. It only runs a read-only probe until MySQL responds. The application starts its workers and listens for requests after initialization. The reverse proxy can report a missing server while this is in progress. Keep the previous healthy instance until the new instance returns HTTP 200 on `/ready`.
+
+A permanent error stops retries. Inspect the application log for the startup stage (`probe`, `schema`, or `settings`) and database error code. Verify the cause before restarting. The probe loop never repeats an interrupted migration. After rollout check `/health` for the expected version, worker and database status, then `/ready` for current database connectivity.
+
+
 Verify:
 
 - hostname

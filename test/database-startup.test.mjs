@@ -64,3 +64,37 @@ test('persistent database failure exhausts the retry budget', async () => {
   assert.equal(attempts, 10);
   assert.equal(waited, 65000);
 });
+
+test('server continues probing a late MySQL service after the initial startup window', async () => {
+  const delays = [];
+  let attempts = 0;
+  await waitForDatabase(
+    {
+      async query({ sql, timeout }) {
+        assert.equal(sql, 'SELECT 1');
+        assert.equal(timeout, 3000);
+        if (++attempts < 14) throw failure('ECONNREFUSED');
+      }
+    },
+    { keepProbing: true, wait: async delay => delays.push(delay), warn: () => {} }
+  );
+  assert.equal(attempts, 14);
+  assert.deepEqual(delays.slice(9), [30000, 30000, 30000, 30000]);
+});
+
+test('server stops probing on a permanent error even after a transient outage', async () => {
+  let attempts = 0;
+  await assert.rejects(
+    waitForDatabase(
+      {
+        async query() {
+          if (++attempts === 1) throw failure('EAI_AGAIN');
+          throw failure('ER_ACCESS_DENIED_ERROR');
+        }
+      },
+      { keepProbing: true, wait: async () => {}, warn: () => {} }
+    ),
+    { code: 'ER_ACCESS_DENIED_ERROR' }
+  );
+  assert.equal(attempts, 2);
+});

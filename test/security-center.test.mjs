@@ -118,3 +118,36 @@ echo json_encode([SecurityReporter::category('/.env',404),SecurityReporter::cate
     assert.deepEqual(JSON.parse(exercise.stdout), ['config', null, null, 'archive', 'login']);
   }
 );
+
+test(
+  'retry of an empty heartbeat remains a valid object and preserves concurrent counters',
+  { skip: spawnSync(php, [...args, '-v']).status !== 0 },
+  async () => {
+    const file = await makeReporter('https://test.example', 'a'.repeat(43));
+    const result = spawnSync(php, args, {
+      encoding: 'utf8',
+      input:
+        file +
+        String.raw`
+function curl_init($url) { throw new \RuntimeException('simulated outage'); }
+$dir = sys_get_temp_dir().'/siteops-heartbeat-'.bin2hex(random_bytes(10));
+mkdir($dir,0700);
+try {
+  $token = str_repeat('a',43);
+  $path = $dir.'/.siteops-security-'.substr(hash('sha256',$token),0,12).'.json';
+  file_put_contents($path,json_encode(['batch'=>['batch'=>str_repeat('c',32),'counts'=>(object)[]],'retry'=>0]));
+  try {
+    (new \ReflectionMethod(SecurityReporter::class,'flush'))->invoke(null,'https://test.example',$token,$dir,'login',false);
+  } catch (\RuntimeException $e) {
+    if ($e->getMessage() !== 'simulated outage') throw $e;
+  }
+  echo file_get_contents($path);
+} finally { unlink($path); rmdir($dir); }
+`
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const state = JSON.parse(result.stdout);
+    assert.deepEqual(reportSchema.parse(state.batch), { batch: 'c'.repeat(32), counts: {} });
+    assert.deepEqual(state.counts, { login: 1 });
+  }
+);

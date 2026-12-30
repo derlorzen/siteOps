@@ -40,6 +40,9 @@ final class SecurityReporter
         if (!$fp || !flock($fp, LOCK_EX)) return;
         @chmod($file, 0600);
         $state = json_decode((string)stream_get_contents($fp, 8192), true) ?: [];
+        // An empty heartbeat object decodes to [] in associative mode.
+        // Restore the wire format even when a pending batch is re-saved.
+        if (isset($state['batch'])) $state['batch']['counts'] = (object)($state['batch']['counts'] ?? []);
         $now = time();
         if ($key !== null) {
             foreach ($limited ? [$key, 'limited'] : [$key] as $field) {
