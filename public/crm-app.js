@@ -559,13 +559,14 @@
       invoices.map(i=>'<tr><td><strong>'+esc(i.invoice_number||'Entwurf')+'</strong><small>'+day(i.service_from)+' – '+day(i.service_to)+'</small></td>'+
       '<td>'+esc(i.customer_name)+'</td><td>'+eur(i.gross_cents)+'</td><td>'+
       badge({draft:'Entwurf',archiving:'Archivierung',issued:'Offen',paid:'Bezahlt',cancelled:'Storniert'}[i.status]||i.status,
-        i.status==='paid'?'positive':i.status==='issued'?'warning':'')+'</td><td class="crm-actions">'+
+        i.status==='paid'?'positive':i.status==='issued'?'warning':'')+
+      (i.paid_at?'<small>Eingang am '+day(i.paid_at).split('-').reverse().join('.')+'</small>':'')+'</td><td class="crm-actions">'+
       (i.status==='draft'?button('Bearbeiten','edit-invoice','data-id="'+i.id+'"','crm-btn-ghost'):'')+
       (i.status==='draft'?'<a class="crm-btn crm-btn-ghost" href="/api/billing/invoices/'+i.id+'/preview" target="_blank" rel="noopener">Vorschau</a>':'')+
       (['draft','archiving'].includes(i.status)?button(i.status==='archiving'?'Archivierung erneut versuchen':'Ausstellen','issue-invoice','data-id="'+i.id+'"','crm-btn-primary'):'')+
       (['issued','paid','cancelled'].includes(i.status)?'<a class="crm-btn crm-btn-ghost" href="/api/billing/invoices/'+i.id+'/pdf">PDF</a>':'')+
       (['issued','paid'].includes(i.status)?button('E-Mail','send-invoice','data-id="'+i.id+'"','crm-btn-ghost'):'')+
-      (i.status==='issued'?button('Bezahlt','pay-invoice','data-id="'+i.id+'"','crm-btn-ghost'):'')+
+      (i.status==='issued'?button('Zahlung erfassen','pay-invoice','data-id="'+i.id+'"','crm-btn-ghost'):'')+
       (!i.paid_at&&(i.status==='issued'||(i.status==='cancelled'&&i.cancellation_reason?.startsWith('Zurücksetzen auf Entwurf: ')))?button('Auf Entwurf zurücksetzen','reset-invoice','data-id="'+i.id+'"','crm-btn-ghost'):'')+
       (i.status==='issued'&&day(i.due_at)<today()?button('Erinnern','remind-invoice','data-id="'+i.id+'"','crm-btn-ghost'):'')+
       (['issued','paid'].includes(i.status)?button('Storno','cancel-invoice','data-id="'+i.id+'"','crm-btn-text'):'')+
@@ -996,9 +997,12 @@
         await reload();notice('Rechnung ausgestellt und archiviert.');break;
       }
       case 'pay-invoice':{
-        if(!confirm('Zahlungseingang wirklich bestätigen?'))return;
-        await api('/api/billing/invoices/'+id+'/pay','POST',{});await reload();
-        notice('Rechnung als bezahlt markiert.');break;
+        const invoice=state.invoices.find(i=>i.id===id);
+        const current=today();
+        modal(modalFrame('Zahlung erfassen','Rechnung '+invoice.invoice_number+' · '+invoice.customer_name+' · '+eur(invoice.gross_cents),
+          '<form class="crm-stack" data-form="invoice-payment" data-id="'+esc(id)+'">'+
+          field('Zahlungseingangsdatum','paid_date',current,'type="date" required max="'+current+'"')+
+          '<button type="submit" class="crm-btn crm-btn-primary">Als bezahlt markieren</button></form>'),'invoice-payment');break;
       }
       case 'send-invoice':case 'remind-invoice':{
         const kind=actionName==='send-invoice'?'invoice':'reminder';
@@ -1044,6 +1048,11 @@
       case 'project-delete':{
         await api('/api/billing/project-deletions/confirm','POST',{token:id,confirmation:formVal(form,'confirmation')});
         closeModal();state.projectId='';state.board=null;await reload();navigate('/billing');notice('Projekt gelöscht.');break;
+      }
+      case 'invoice-payment':{
+        await api('/api/billing/invoices/'+id+'/pay','POST',{paid_date:formVal(form,'paid_date')});
+        closeModal();await reload();
+        notice('Rechnung als bezahlt markiert.');break;
       }
       case 'invoice-reset':{
         const draft=await api('/api/billing/invoices/'+id+'/reset-draft','POST',{reason:formVal(form,'reason')});
