@@ -203,3 +203,36 @@ test('private upload worker reads the same pinned final version for HEAD and eve
   assert.equal(reads.length, 2);
   assert.equal(row.status, 'done');
 });
+
+import { beginSchema, inspectParts, MAX_VIDEO, PART, importedBody } from '../lib/video-imports.mjs';
+import { inspectMovie } from '../lib/video-final-assets.mjs';
+test('large uploads accept a split atom header, trailing moov and an extended mdat', async () => {
+  const video = sample(3840, 2160);
+  const extended = Buffer.alloc(16);
+  extended.writeUInt32BE(1);
+  extended.write('mdat', 4);
+  extended.writeBigUInt64BE(19n, 8);
+  const rearranged = Buffer.concat([
+    video.subarray(0, 16),
+    extended,
+    Buffer.alloc(3),
+    video.subarray(16, video.length - 11)
+  ]);
+  const parts = Array.from(rearranged, b => Buffer.from([b]));
+  const info = await inspectParts(parts, rearranged.length, inspectMovie);
+  assert.deepEqual(info, { width: 3840, height: 2160, duration_seconds: 12, sha256: input(rearranged).sha256 });
+  await assert.rejects(inspectParts(parts.slice(0, -1), rearranged.length, inspectMovie));
+  await assert.rejects(inspectParts([Buffer.alloc(32)], 32, inspectMovie));
+  const data = { project_id: jobId, title: 'Import', filename: 'clip.mp4', byte_size: MAX_VIDEO };
+  assert.ok(beginSchema.safeParse(data).success);
+  assert.equal(beginSchema.safeParse({ ...data, byte_size: MAX_VIDEO + 1 }).success, false);
+  assert.equal(beginSchema.safeParse({ ...data, filename: '../clip.mp4' }).success, false);
+});
+test('byte ranges spanning two upload parts verify both checksums', async () => {
+  const parts = [Buffer.alloc(PART, 1), Buffer.from([2, 3, 4])].map(body => ({ body, sha256: input(body).sha256 }));
+  const db = { execute: async (sql, [id, n]) => [[parts[n]]] };
+  const read = () => new Response(importedBody(db, jobId, PART - 2, PART + 1)).arrayBuffer();
+  assert.deepEqual([...new Uint8Array(await read())], [1, 1, 2, 3]);
+  parts[1].body[0] = 255;
+  await assert.rejects(read());
+});

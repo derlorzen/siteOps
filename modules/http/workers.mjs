@@ -11,6 +11,7 @@ import {
   searchConsoleService,
   sslService,
   videoAutopilotService,
+  videoStudioService,
   youtubeWorker
 } from '../core/services.mjs';
 import { monitorWorker } from '../monitoring/monitor.mjs';
@@ -34,6 +35,7 @@ export const backgroundWorkers = ({ lorzoBase, security }) => [
   searchConsoleService.worker,
   videoAutopilotService.worker,
   youtubeWorker.worker,
+  { name: 'video-import-cleanup', every: 60 * MINUTE, run: () => videoStudioService.imports.cleanup() },
   ...security.workers,
   { name: 'mail-archive', every: 24 * 60 * MINUTE, run: () => mailService.cleanup() },
   // The rules themselves are locked in the database, overdue ones also run right after a start.

@@ -50,6 +50,7 @@ test(
         captures: [{ scene: 1, mode: 'recording', status: 'captured' }]
       }
     };
+    let importedBytes = 0;
     let finalVideo = null,
       productionRules = null;
     const policy = projectId => ({
@@ -113,6 +114,17 @@ test(
           productionRules = payload.inherit ? null : payload.guidelines;
         }
         data = policy(request.method() === 'POST' ? id : url.searchParams.get('project_id'));
+      } else if (url.pathname.endsWith('/imports/begin')) {
+        assert.equal(request.postDataJSON().project_id, id);
+        data = { import_id: id, part_size: 4194304, byte_size: 4194307, received: 0 };
+      } else if (url.pathname.endsWith('/imports/append')) {
+        const input = request.postDataJSON();
+        assert.equal(input.offset, importedBytes);
+        importedBytes += Buffer.from(input.data_base64, 'base64').length;
+        data = { received: importedBytes };
+      } else if (url.pathname.endsWith('/imports/complete')) {
+        assert.equal(importedBytes, 4194307);
+        data = { job_id: id };
       } else if (url.pathname.endsWith('/final-video')) {
         const payload = request.postDataJSON();
         finalVideo = {
@@ -157,7 +169,15 @@ test(
       else if (url.pathname.endsWith('/capabilities')) data = {};
       return route.fulfill({ json: data });
     });
-    await page.goto('https://workflow.test/video-suite#assets');
+    await page.goto('https://workflow.test/video-suite');
+    await page.waitForFunction(() => document.querySelector('#vs-project').value);
+    await page.locator('.suite-file-import summary').click();
+    await page
+      .locator('#suite-import-file')
+      .setInputFiles({ name: 'Testvideo.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(4194307, 9) });
+    await page.locator('#suite-import-start').click();
+    await page.waitForFunction(() => location.hash === '#assets');
+    assert.equal(importedBytes, 4194307);
     await page.getByLabel('Produktion', { exact: true }).selectOption(id);
     await page.waitForFunction(() => document.querySelector('#suite-seo-title').value === 'Original title');
     await page.getByLabel('Veröffentlichungstitel', { exact: true }).fill('Reviewed production title');

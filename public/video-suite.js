@@ -629,7 +629,7 @@
     if(!ready)return;
     const source='/api/video-suite/preview/'+encodeURIComponent(job.id)+'?version='+encodeURIComponent(p.final_video?.id || 'runner'),video=$('suite-review-video');if(video.getAttribute('src')!==source)video.src=source;
     $('suite-final-state').textContent=p.final_video?'Gespeicherte Endfassung: '+p.final_video.filename+' · '+Number(p.final_video.duration_seconds).toFixed(1)+' Sekunden':'Quelle: ursprüngliche Runner-Aufnahme';
-    $('suite-final-original').hidden=!p.final_video;$('suite-final-original').href='/api/video-studio/jobs/'+encodeURIComponent(job.id)+'/file?kind=original';
+    $('suite-final-original').hidden=!p.final_video || Boolean(job.result?.imported);$('suite-final-original').href='/api/video-studio/jobs/'+encodeURIComponent(job.id)+'/file?kind=original';
     $('suite-review-title').textContent=p.youtube?.title || 'Titel fehlt';$('suite-review-description').textContent=p.description || 'Beschreibung fehlt';
     $('suite-review-keywords').textContent=(p.youtube?.keywords || []).join(', ') || 'Keine Keywords hinterlegt';
     $('suite-review-format').textContent=(job.render_settings?.language==='de'?'Deutsch':'Englisch')+' · '+(job.format==='portrait'?'9:16 Hochformat':'16:9 YouTube');
@@ -639,7 +639,7 @@
     $('suite-review-outro').textContent=ending?'Outro: '+ending.duration_seconds+' Sekunden · '+(ending.channel || 'Kanal')+(ending.website?' · '+ending.website:'')+(p.outro?' · Ab '+Math.floor(p.outro.start_seconds/60)+':'+String(Math.floor(p.outro.start_seconds%60)).padStart(2,'0'):'')+'. Nach dem Upload Video- und Abo-Elemente in YouTube Studio verknüpfen.':'Kein Outro in dieser Produktion.';
     $('suite-review-sources').replaceChildren();for(const s of p.youtube?.sources || []){const line=document.createElement('p');line.textContent=s.url+' — '+s.note;$('suite-review-sources').append(line);}
     const hd=p.resolution && Math.min(p.resolution.width,p.resolution.height)>=1080;
-    $('suite-review-resolution').textContent=p.resolution?p.resolution.width+' × '+p.resolution.height+(hd?' · Full HD':' · Auflösung prüfen'):'Auflösung nicht bestätigt';
+    $('suite-review-resolution').textContent=p.resolution?p.resolution.width+' × '+p.resolution.height+(Math.min(p.resolution.width,p.resolution.height)>=2160?' · 4K UHD':hd?' · Full HD':' · Auflösung prüfen'):'Auflösung nicht bestätigt';
     const captures=p.captures || [];$('suite-review-captures').textContent=captures.length?captures.map(c=>'Szene '+c.scene+': '+({recording:'Bildschirmaufnahme',screenshot:'Browser-Standbild',text:'Texttafel'}[c.mode] || c.mode)).join(' · '):'Für diese ältere Produktion liegt kein Aufnahmeprotokoll vor. Prüfe das Video vollständig.';
     const av=job.result?.quality,sceneChecks=av?.audiovisual_scene_reports || job.result?.av_scenes || [];
     const blocked=sceneChecks.filter(scene=>scene.status==='blocked');
@@ -660,7 +660,7 @@
     $('suite-visual-review').disabled=!$('suite-visual-consent').checked;
     $('suite-review-thumbnail').hidden=!p.has_thumbnail;if(p.thumbnail_url)$('suite-review-thumbnail').src=p.thumbnail_url;
     $('suite-review-thumbnail-note').textContent=p.has_thumbnail?'Dieses Bild wird beim Upload übernommen.':'Titelbild fehlt. Wähle unter SEO & Titelbild ein Motiv aus.';
-    const checks=[['Video fertig gerendert',job.status==='done'],['Full HD bestätigt',hd],['Titel und Beschreibung vorhanden',Boolean(p.youtube?.title && p.youtube?.description)],['Titelbild ausgewählt',p.has_thumbnail]];
+    const checks=[[job.result?.imported?'Video importiert':'Video fertig gerendert',job.status==='done'],['Full HD bestätigt',hd],['Titel und Beschreibung vorhanden',Boolean(p.youtube?.title && p.youtube?.description)],['Titelbild ausgewählt',p.has_thumbnail]];
     $('suite-review-checks').replaceChildren();for(const [label,ok] of checks){const li=document.createElement('li');li.textContent=(ok?'✓ ':'Noch offen: ')+label;$('suite-review-checks').append(li);}
     $('suite-review-continue').disabled=!checks.every(x=>x[1]);$('suite-review-note').textContent=checks.every(x=>x[1])?'Alles vollständig. Prüfe nun Inhalt, Schnitt und Texte.':'Ergänze die offenen Punkte, bevor du weitergehst.';
     const short=$('suite-short-preview');short.hidden=!job.result?.files?.includes('short');if(!short.hidden){short.src='/api/video-studio/jobs/'+job.id+'/file?kind=short';$('suite-short-download').href=short.src;$('suite-short-download').hidden=false;$('suite-short-upload').href='/youtube#upload?job='+job.id+'&kind=short';$('suite-short-upload').hidden=false;}
@@ -726,21 +726,118 @@
   document.addEventListener('suite-thumbnail-selected',event=>{thumbnail=event.detail;packageDirty=true;packageVersion++;invalidate();status('Titelbild ausgewählt. Mit „Gesamtvorschau öffnen“ für diese Produktion speichern.');});
   document.addEventListener('suite-save-package',()=>{if(job?.status==='done')savePackage().then(()=>$('suite-seo-status').textContent='Texte an der fertigen Produktion gespeichert. Kein erneutes Rendern erforderlich.').catch(e=>$('suite-seo-status').textContent=e.message);});
   ['suite-seo-title','suite-seo-description','suite-seo-keywords','suite-seo-hashtags','suite-seo-chapters','suite-thumbnail-prompt'].forEach(id=>$(id).addEventListener('input',()=>{packageDirty=true;packageVersion++;invalidate();}));
+  const importsUrl='/api/video-studio/imports/';
+  const digestPart=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+  const encodePart=blob=>new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+    reader.onerror=()=>reject(Error('Videodatei konnte nicht gelesen werden.'));
+    reader.readAsDataURL(blob);
+  });
+  async function transfer(file,title,target,note){
+    const project=$('vs-project').value;
+    if(!project || !file || !/\.mp4$/i.test(file.name) || !file.size || file.size>5000000000)throw Error('Bitte Projekt und MP4 mit maximal 5 GB auswählen.');
+    const key='siteops-import:'+JSON.stringify([project,target,file.name,file.size,file.lastModified]);
+    let id=localStorage.getItem(key), stopped=false;
+    const progress=document.createElement('progress'),stop=document.createElement('button');
+    progress.max=file.size; progress.value=0;progress.setAttribute('aria-label','Übertragene Videodaten');
+    stop.type='button';stop.textContent='Pausieren';stop.onclick=()=>{stopped=true;stop.disabled=true;};
+    note.after(progress,stop);
+    note.textContent='Import wird vorbereitet …';
+    try{
+      let state;
+      if(id){
+        const res=await fetch(importsUrl+'status?import_id='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'});
+        if(res.status===404){localStorage.removeItem(key);id=null;}
+        else if(!res.ok)throw Error('Importstatus nicht abrufbar. Erneut versuchen.');
+        else state=await res.json();
+      }
+      if(!id){
+        state=await api(importsUrl+'begin',{project_id:project,job_id:target||undefined,title,filename:file.name,byte_size:file.size});
+        id=state.import_id;localStorage.setItem(key,id);
+      }
+      if(state.byte_size!==file.size || !state.part_size || (state.project_id && (state.project_id!==project || state.target_id!==(target||null))))throw Error('Import gehört zu einer anderen Produktion.');
+      const size=state.part_size,received=state.received;
+      progress.value=received;
+      for(let offset=0;offset<file.size;offset+=size){
+        if(stopped)throw Error('Pausiert. Zum Fortsetzen dieselbe Datei auswählen und erneut importieren.');
+        const part=file.slice(offset,offset+size);
+        note.textContent=(offset<received?'Prüfe bisherige Teile':'Übertrage Video')+' · '+Math.floor(100*offset/file.size)+' %';
+        const sha256=await digestPart(part);
+        if(offset<received){
+          if(state.hashes[offset/size]!==sha256)throw Error('Die gewählte Datei weicht vom bisherigen Import ab.');
+          continue;
+        }
+        const data_base64=await encodePart(part);
+        let result;
+        for(let attempt=0;;attempt++){
+          const response=await fetch(importsUrl+'append',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({import_id:id,offset,sha256,data_base64})});
+          if(response.status===429 && attempt<2){
+            const delay=Math.max(1,Math.min(65,Number(response.headers.get('retry-after'))||60));
+            note.textContent='Kurze Pause. Die Übertragung geht in '+delay+' Sekunden weiter.';
+            await new Promise(resolve=>setTimeout(resolve,delay*1000));
+            if(stopped)throw Error('Pausiert.');
+            continue;
+          }
+          result=await response.json();
+          if(!response.ok)throw Error(result.message || result.error || 'Übertragung fehlgeschlagen.');
+          break;
+        }
+        if(result.received!==offset+part.size)throw Error('Importstatus hat sich geändert. Bitte erneut fortsetzen.');
+        progress.value=result.received;
+      }
+      stop.disabled=true;note.textContent='Prüfe MP4, Bildgröße und Tonspur …';
+      const done=await api(importsUrl+'complete',{import_id:id});
+      localStorage.removeItem(key);
+      return done.job_id;
+    }catch(error){
+      if(id && localStorage.getItem(key)===id){
+        note.textContent=error.message+' Zum Fortsetzen erneut importieren. Offene Teile bleiben 48 Stunden gespeichert. ';
+        const discard=document.createElement('button');discard.type='button';discard.textContent='Offene Teile verwerfen';
+        discard.onclick=async()=>{try{await api(importsUrl+'cancel',{import_id:id});localStorage.removeItem(key);note.textContent='Offene Teile verworfen.';}catch(e){note.textContent=e.message;}};
+        note.append(discard);
+        error.displayed=true;
+      }
+      throw error;
+    }finally{progress.remove();stop.remove();}
+  }
+  $('suite-import-file').addEventListener('change',event=>{
+    $('suite-import-title').value=(event.target.files[0]?.name||'').replace(/\.mp4$/i,'').replace(/[-_]+/g,' ').slice(0,100);
+  });
+  $('suite-import-start').addEventListener('click',async event=>{
+    const button=event.currentTarget, note=$('suite-import-state'),pid=$('vs-project').value;
+    const title=$('suite-import-title').value.trim();
+    if(title.length<3){note.textContent='Bitte einen Titel mit mindestens drei Zeichen eingeben.';return;}
+    button.disabled=true;note.textContent='Import wird vorbereitet …';
+    try{
+      const id=await transfer($('suite-import-file').files[0],title,null,note);
+      if(!id)throw Error('Import nicht bestätigt. Bitte Anmeldestatus prüfen.');
+      $('suite-import-file').value='';$('suite-import-title').value='';
+      note.textContent='MP4 gespeichert. Du findest sie unter SEO & Titelbild im ausgewählten Projekt.';
+      if(pid!==$('vs-project').value)return;
+      await loadProductions();await selectProduction(id);
+      if(job?.id===id)location.hash='assets';
+    }catch(e){if(!e.displayed)note.textContent=e.message;}finally{button.disabled=false;}
+  });
   $('suite-final-import').addEventListener('click',async event=>{
     const button=event.currentTarget,file=$('suite-final-file').files[0],selectedId=job?.id;
     button.disabled=true;
     try{
       if(!selectedId || !file)throw Error('Eine fertige Produktion und eine MP4 auswählen.');
-      if(file.size>5*1024*1024)throw Error('Die MP4 darf maximal 5 MiB groß sein. Bitte kompakter exportieren.');
+
       if(packageDirty)await savePackage();
+      if(file.size>5*1024*1024){
+        await transfer(file,(job.title || 'MP4').slice(0,100),selectedId,$('suite-final-state'));
+      }else{
       const bytes=await file.arrayBuffer(),digest=await crypto.subtle.digest('SHA-256',bytes);
       const sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
       const data_base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(Error('Datei konnte nicht gelesen werden.'));r.readAsDataURL(file);});
       $('suite-final-state').textContent='Endfassung wird geprüft und gespeichert …';
       await api('/api/video-studio/jobs/'+encodeURIComponent(selectedId)+'/final-video',{filename:file.name,sha256,data_base64});
+      }
       if(job?.id!==selectedId)return;
       invalidate();publication=await api(endpoint(selectedId));drawReview();$('suite-final-file').value='';status('Endfassung gespeichert. Bitte die neue Gesamtvorschau prüfen.');
-    }catch(e){$('suite-final-state').textContent=e.message;}finally{button.disabled=false;}
+    }catch(e){if(!e.displayed)$('suite-final-state').textContent=e.message;}finally{button.disabled=false;}
   });
   $('suite-review-continue').addEventListener('click',()=>{reviewed=signature(publication);location.hash='publish';});
   const packageNext=document.createElement('button');packageNext.type='button';packageNext.className='suite-package-next';packageNext.textContent='Speichern & Gesamtvorschau öffnen →';packageNext.addEventListener('click',async()=>{packageNext.disabled=true;try{await savePackage();invalidate();location.hash='review';}catch(e){status(e.message);}finally{packageNext.disabled=false;}});document.querySelector('[data-suite-pane="assets"]').append(packageNext);

@@ -2,7 +2,7 @@
 
 Automatisch aus den tatsächlichen Fastify-Routen, der zentralen MCP-Registrierung und der Angabe an jeder Route (`lib/capability-route.mjs`) erzeugt. Neu erzeugen: `npm run capabilities`. API-Routen ohne Angabe sowie nicht existierende MCP-Tools lassen den Abdeckungstest fehlschlagen.
 
-Bestand: 329 API-Funktionen, 273 MCP-Tools, 68 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
+Bestand: 335 API-Funktionen, 278 MCP-Tools, 69 begründete Dashboard-Ausnahmen. „Zugeordnet“ bezeichnet fachliche Adapterabdeckung, keine erfolgreiche Live-Prüfung eines externen Providers oder Clients.
 
 Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Einstieg und Service benennen ihren Arbeitskontext. Bei zusammengesetzten Abläufen können mehrere Tool-Aufrufe erforderlich sein. Einzelne Credential- und Binärtransferwege bleiben bewusst im Dashboard. Die Spalte Freigabe beschreibt den Modus `required`; im Direktmodus entfällt die zusätzliche Freigabe, außer beim Zurücksetzen einer Rechnung.
 
@@ -230,6 +230,11 @@ Die UI-Funktion wird durch API-Methode und Pfad eindeutig bezeichnet. Der UI-Ein
 | video | /video-suite | video_studio_save_demo_template | POST /api/video-studio/demo-templates/:id | video_studio_save_demo_template | Ändern | Keine zusätzliche | Zugeordnet |  |
 | video | /video-suite | video_studio_demo_templates | GET /api/video-studio/demo-templates | video_studio_demo_templates | Lesen | Keine zusätzliche | Zugeordnet |  |
 | video | /video-suite | video_studio_save_demo_template | POST /api/video-studio/demo-templates | video_studio_save_demo_template | Ändern | Keine zusätzliche | Zugeordnet |  |
+| video | /video-suite | video_import_append | POST /api/video-studio/imports/append | video_import_append | Ändern | Keine zusätzliche | Zugeordnet |  |
+| video | /video-suite | video_import_begin | POST /api/video-studio/imports/begin | video_import_begin | Ändern | Keine zusätzliche | Zugeordnet |  |
+| video | /video-suite | video_import_cancel | POST /api/video-studio/imports/cancel | video_import_cancel | Ändern | Keine zusätzliche | Zugeordnet |  |
+| video | /video-suite | video_import_complete | POST /api/video-studio/imports/complete | video_import_complete | Ändern | Keine zusätzliche | Zugeordnet |  |
+| video | /video-suite | video_import_status | GET /api/video-studio/imports/status | video_import_status | Lesen | Keine zusätzliche | Zugeordnet |  |
 | video | /video-suite#script | video.intros.list | GET /api/video-studio/intro-assets | video_intros_list | Lesen | Keine zusätzliche | Zugeordnet |  |
 | video | /video-suite | video_studio_downloads | GET /api/video-studio/jobs/:id/downloads | video_studio_downloads | Lesen | Keine zusätzliche | Zugeordnet |  |
 | video | /video-suite | video_studio_downloads | GET /api/video-studio/jobs/:id/file | video_studio_downloads | Lesen | Keine zusätzliche | Zugeordnet |  |

@@ -21,10 +21,14 @@ function fixture(status = 'draft') {
       calls.push({ sql, values });
       if (sql.startsWith('SELECT * FROM invoices')) return [[{ ...invoice }]];
       if (sql.startsWith('SELECT') && sql.includes('FROM invoice_items')) return [items.map(x => ({ ...x }))];
-      if (sql.startsWith('DELETE FROM invoice_items')) items = [];
+      if (sql.startsWith('DELETE FROM invoice_items'))
+        items = items.filter(row => row.invoice_id !== values[0] || row.id !== values[1]);
       if (sql.startsWith('INSERT INTO invoice_items')) {
         const columns = sql.match(/invoice_items\(([^)]+)\)/)[1].split(',');
-        items.push(Object.fromEntries(columns.map((c, i) => [c, values[i]])));
+        const record = Object.fromEntries(columns.map((c, i) => [c, values[i]]));
+        const current = items.find(row => row.id === record.id);
+        if (current && sql.includes('ON DUPLICATE KEY UPDATE')) Object.assign(current, record);
+        else items.push(record);
       }
       return [[]];
     },
@@ -61,6 +65,7 @@ test('draft positions can be edited, added and removed without changing source t
     ])
   );
   assert.equal(result.items.length, 2);
+  assert.equal(result.items[0].id, f.itemId);
   assert.equal(result.items[0].entry_id, f.entryId);
   assert.equal(result.items[0].description, 'Korrigierter Text');
   assert.equal(result.items[0].amount_cents, 11000);
